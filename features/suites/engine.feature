@@ -895,3 +895,10 @@ Feature: engine
     When the target-matched compiler graph binds its concrete implementation
     Then UORust can present the implementation to the ordinary SDK trial
     But an unrelated trait with the same method name cannot use that implementation
+
+  @UE-128 @build
+  Scenario: A compiler closure retains its captured environment across passes
+    Given two compiler bodies for the same closure with identical captured fields and native interface
+    When its primary body leaves a lowering residue
+    Then the paired body can enter the ordinary SDK trial for its caller
+    But a different owner or capture layout cannot discharge the residue

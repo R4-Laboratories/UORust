@@ -148,6 +148,7 @@ model does not sanction.
 | `UE-125` | `build` | A native translation with a blocked transitive call may select a content-bound compiler provider with a closed dependency graph, retaining ordinary providers where possible and requiring the existing SDK proof |
 | `UE-126` | `build` | An exact SDK refusal of a native model can select a paired compiler representation with the same native interface for a separately bound SDK decision |
 | `UE-127` | `build` | A qualified standard trait call on a primitive receiver may import its unique concrete implementation from the target-matched compiler library, retaining trait ownership, type bindings and the normal proof boundary |
+| `UE-128` | `build` | A refused compiler closure can use its paired runtime body when its owner, argument types and complete capture layout match, preserving ordinary successful closures and the SDK proof of the caller |
 
 ## factory
 

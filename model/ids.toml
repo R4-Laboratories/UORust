@@ -819,3 +819,9 @@ id = "UE-127"
 level = "build"
 suite = "engine"
 statement = "A qualified standard trait call on a primitive receiver may import its unique concrete implementation from the target-matched compiler library, retaining trait ownership, type bindings and the normal proof boundary"
+
+[[id]]
+id = "UE-128"
+level = "build"
+suite = "engine"
+statement = "A refused compiler closure can use its paired runtime body when its owner, argument types and complete capture layout match, preserving ordinary successful closures and the SDK proof of the caller"

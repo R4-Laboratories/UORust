@@ -261,6 +261,7 @@ pub(crate) struct Cx<'a> {
     pub(crate) consts: &'a BTreeMap<String, IrBody>,
     /// The closures' bodies, by the closure's type as MIR prints it.
     pub(crate) closures: &'a BTreeMap<String, IrBody>,
+    pub(crate) residual_closures: &'a BTreeMap<String, IrBody>,
     /// The std instances being translated, outermost first: one that would
     /// translate itself again is residue.
     pub(crate) active: &'a [String],
@@ -338,6 +339,7 @@ impl<'a> Cx<'a> {
             limit: self.limit,
             consts: self.consts,
             closures: self.closures,
+            residual_closures: self.residual_closures,
             active,
             core: self.core,
             library: self.library,
@@ -6752,6 +6754,13 @@ impl Fun<'_, '_> {
             let mut cx = self.cx.within(&active);
             cx.closure_scope(closure);
             let lowered = lower(&cx, body, &name)
+                .or_else(|primary| {
+                    let alternate = cx
+                        .residual_closures
+                        .get(closure)
+                        .ok_or_else(|| primary.clone())?;
+                    lower(&cx, alternate, &name).map_err(|_| primary)
+                })
                 .map_err(|r| kind(k, &format!("{}: {}", body.path, r.detail())))?;
             for d in lowered.decls {
                 self.aux.insert(d.name().to_string(), d);
@@ -11218,6 +11227,7 @@ mod tests {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: None,
             library: Some(&link),
@@ -11383,6 +11393,7 @@ mod tests {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: None,
             library: None,
@@ -11448,6 +11459,7 @@ mod tests {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: Some(&link),
             library: None,
@@ -11525,6 +11537,7 @@ fn expose() -> impl Fn(u8) -> u8 {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: None,
             library: None,
@@ -11586,6 +11599,7 @@ fn guarded(_1: u8) -> u8 {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: None,
             library: None,
@@ -11639,6 +11653,7 @@ fn guarded(_1: u8) -> u8 {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: None,
             library: None,
@@ -11712,6 +11727,7 @@ fn guarded(_1: u8) -> u8 {
             limit: 1_000_000,
             consts: &BTreeMap::new(),
             closures: &BTreeMap::new(),
+            residual_closures: &BTreeMap::new(),
             active: &[],
             core: None,
             library: None,

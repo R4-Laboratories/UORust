@@ -405,6 +405,8 @@ pub(crate) struct Dumps {
     /// Repeated source identities are removed rather than guessed.
     pub(crate) definitions: BTreeMap<crate::embedding::Key, IrBody>,
     pub(crate) residual_bodies: BTreeMap<(String, String), (IrBody, String, String)>,
+    /// Same-invocation alternatives owned by a unique compiler closure environment.
+    pub(crate) residual_closures: BTreeMap<String, IrBody>,
     pub(crate) free_body_hashes: BTreeMap<(String, String), String>,
     pub(crate) compiler_identities: BTreeMap<crate::embedding::Key, definitions::Definition>,
     /// The constants' bodies (promoted constants and constant items), by
@@ -456,6 +458,7 @@ pub(crate) fn load(root: &Path, dir: &Path) -> Result<Dumps, UorustError> {
     let mut dumps = Dumps::default();
     let mut ambiguous: Vec<(String, String)> = Vec::new();
     let mut ambiguous_definitions = std::collections::BTreeSet::new();
+    let mut seen_closures = std::collections::BTreeSet::new();
     if !dir.is_dir() {
         return Ok(dumps);
     }
@@ -560,18 +563,23 @@ pub(crate) fn load(root: &Path, dir: &Path) -> Result<Dumps, UorustError> {
                         .or_default()
                         .insert(body.path.clone(), body.clone());
                 }
+                let alternative = if pairs.is_empty() {
+                    None
+                } else {
+                    residual::read(&target, &pairs, &text, &body)?
+                };
                 if let Some(t) = closure_type(&body) {
+                    if !seen_closures.insert(t.clone()) {
+                        dumps.residual_closures.remove(&t);
+                    } else if let Some(runtime) = &alternative {
+                        dumps.residual_closures.insert(t.clone(), runtime.clone());
+                    }
                     dumps
                         .closures
                         .entry(krate.clone())
                         .or_default()
                         .insert(t, body.clone());
                 }
-                let alternative = if pairs.is_empty() {
-                    None
-                } else {
-                    residual::read(&target, &pairs, &text, &body)?
-                };
                 let resolved = resolve_impls(root, root, &body.path);
                 if let Some(path) = &resolved {
                     body.path.clone_from(path);

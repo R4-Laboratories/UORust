@@ -12833,3 +12833,60 @@ fn primitive_trait_provider_uses_compiler_ownership_ue_127() {
     assert_eq!((proof.proved, proof.refused), (2, 0), "{proof:?}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn closure_residue_uses_the_same_compiler_environment_ue_128() {
+    let dir = scratch("paired-closure-environment", &[
+        ("Cargo.toml", "[package]\nname=\"closure_pair\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
+        ("src/lib.rs", r#"
+extern "C" { fn opaque(value: bool) -> bool; }
+pub fn evaluate(mut n:u8, input:Option<bool>, expected:bool)->bool {
+    while n>0 {n-=1;}
+    input.is_some_and(|v| if std::mem::size_of::<u32>()==0 {unsafe {opaque(v)}} else {v==expected})
+}
+"#),
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n[env]\nRUSTC_BOOTSTRAP=\"1\"\n")
+    ]);
+    let dump = dumped(&dir, "closure-pair");
+    // Isolate the closure provider. Its caller must keep the ordinary primary MIR.
+    let index = dump.join("lib-closure_pair/residue-mir/pairs.json");
+    let mut pairs: BTreeMap<String, String> =
+        serde_json::from_slice(&std::fs::read(&index).unwrap()).unwrap();
+    pairs.retain(|_, hash| {
+        std::fs::read_to_string(index.parent().unwrap().join(hash))
+            .unwrap()
+            .lines()
+            .next()
+            .is_some_and(|line| line.contains("evaluate::{closure#0}"))
+    });
+    assert_eq!(pairs.len(), 1);
+    let mut opts = options("closure_pair");
+    opts.mir = Some(mir_options(
+        dump.clone(),
+        Default::default(),
+        uorust::mir::Trial::All,
+    ));
+    let lifted = |files: &BTreeMap<String, Vec<u8>>| {
+        frontier_rows(files, "lifted")
+            .iter()
+            .any(|r| r["function"].as_str() == Some("closure_pair::evaluate"))
+    };
+    std::fs::write(&index, b"{}").unwrap();
+    assert!(!lifted(&uorust::project_workspace(&dir, &opts).unwrap()));
+    std::fs::write(&index, serde_json::to_vec(&pairs).unwrap()).unwrap();
+    assert!(
+        lifted(&uorust::project_workspace(&dir, &opts).unwrap()),
+        "paired closure must discharge its caller's residue"
+    );
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("closure_pair"),
+        &dump,
+        &dir.join("verdicts.toml"),
+        &dir.join("proof"),
+        4,
+    )
+    .unwrap();
+    assert!(proof.proved > 0 && proof.refused == 0, "{proof:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
