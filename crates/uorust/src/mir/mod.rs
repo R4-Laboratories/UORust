@@ -803,6 +803,8 @@ mod tests {
             .collect();
         let mut linked = common.clone();
         linked.push("--emit=link");
+        let mut linked_encoded = linked.clone();
+        linked_encoded.push("-Zalways-encode-mir");
         let omitted: Vec<&str> = FLAGS
             .iter()
             .copied()
@@ -811,6 +813,7 @@ mod tests {
         let mut inventories = BTreeMap::new();
         for (name, flags) in [
             ("linked", linked),
+            ("linked_encoded", linked_encoded),
             ("production", FLAGS.to_vec()),
             ("omitted", omitted),
         ] {
@@ -855,9 +858,21 @@ mod tests {
             inventories.insert(name, files);
         }
         assert!(!inventories["linked"].is_empty());
-        assert_eq!(inventories["linked"], inventories["production"]);
+        // Metadata encoding also requests optimized bodies for private
+        // functions that an ordinary native link need never code-generate.
+        // Both outputs must agree at every pass when encoding is enabled.
+        assert_eq!(inventories["linked_encoded"], inventories["production"]);
+        let pre_llvm = |mode| {
+            inventories[mode]
+                .iter()
+                .filter(|(name, _)| name.to_string_lossy().contains(".ElaborateBoxDerefs."))
+                .collect::<BTreeMap<_, _>>()
+        };
+        assert!(!pre_llvm("linked").is_empty());
+        assert_eq!(pre_llvm("linked"), pre_llvm("production"));
         assert_ne!(
-            inventories["linked"], inventories["omitted"],
+            pre_llvm("linked"),
+            pre_llvm("omitted"),
             "Missing encoding must be detected"
         );
         std::fs::remove_dir_all(&dir).unwrap();

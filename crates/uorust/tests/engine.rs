@@ -12636,7 +12636,7 @@ fn residue_recovery_from_paired_compiler_mir_ue_124() {
     let dir = scratch("compiler-residue-recovery", &[
         ("Cargo.toml", "[package]\nname=\"pass_pair\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
         ("src/lib.rs", "extern \"C\" { fn opaque(x:u32)->u32; }\npub fn identity(x:u32)->u32 { if std::mem::size_of::<u32>() == 0 {unsafe {opaque(x)}} else {x} }\n"),
-        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n")
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n[env]\nRUSTC_BOOTSTRAP=\"1\"\n")
     ]);
     let dump = dumped(&dir, "pass-pair");
     let mut opts = options("pass_pair");
@@ -12689,7 +12689,7 @@ fn dependency_residue_routes_a_closed_runtime_provider_ue_125() {
     let dir = scratch("paired-compiler-dependencies", &[
         ("Cargo.toml", "[package]\nname=\"pass_graph\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
         ("src/lib.rs", "extern \"C\" { fn external_value(x:u32)->u32; }\n#[inline(never)] pub fn conditional(x:u32)->u32 { if x==3 {unsafe {external_value(x)}} else {x} }\npub fn caller(x:u32)->u32 {if x!=x {conditional(x)} else {x}}\n"),
-        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n")
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n[env]\nRUSTC_BOOTSTRAP=\"1\"\n")
     ]);
     let dump = dumped(&dir, "dependency-pair");
     let mut opts = options("pass_graph");
@@ -12740,7 +12740,7 @@ fn exact_proof_residue_selects_compiler_representation_ue_126() {
     let dir = scratch("compiler-proof-residue", &[
         ("Cargo.toml", "[package]\nname=\"proof_pair\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
         ("src/lib.rs", "pub fn choose(mut x:u32)->u32 { let a=3u32; if a==0 {x=!x;} x }\n"),
-        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n")
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n[env]\nRUSTC_BOOTSTRAP=\"1\"\n")
     ]);
     let dump = dumped(&dir, "proof-pair");
     let candidate = |register: Verdicts| {
