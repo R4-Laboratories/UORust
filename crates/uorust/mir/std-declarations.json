@@ -62868,5 +62868,27 @@
       "sync::atomic::private::Sealed": [],
       "unit::IsUnit": []
     }
-  }
+  },
+  "self_results": [
+    "clone::Clone::clone",
+    "cmp::Ord::clamp",
+    "cmp::Ord::max",
+    "cmp::Ord::min",
+    "default::Default::default",
+    "intrinsics::fallback::CarrylessMul::carryless_mul",
+    "intrinsics::fallback::DisjointBitOr::disjoint_bitor",
+    "intrinsics::fallback::FunnelShift::unchecked_funnel_shl",
+    "intrinsics::fallback::FunnelShift::unchecked_funnel_shr",
+    "iter::range::Step::backward",
+    "iter::range::Step::backward_unchecked",
+    "iter::range::Step::forward",
+    "iter::range::Step::forward_unchecked",
+    "num::imp::dec2flt::Lemire::from_u64",
+    "num::imp::dec2flt::Lemire::pow10_fast_path",
+    "num::imp::flt2dec::decoder::DecodableFloat::min_pos_norm_value",
+    "num::imp::traits::FloatExt::from_u64_bits",
+    "ops::try_trait::Try::from_output",
+    "pat::RangePattern::sub_one"
+  ],
+  "self_results_sha256": "3324a699562ff7faf84e3018417eb095d7ff12389e8ea1a4b4abc4989be2dec7"
 }

@@ -887,3 +887,10 @@ Feature: engine
     When the SDK refuses the current model at its exact input binding
     Then the alternative with the same native interface has its own SDK trial
     But a refusal from a different model cannot select the alternative
+
+  @UE-127 @build
+  Scenario: A primitive receiver selects its compiler-owned implementation
+    Given a qualified standard trait call whose receiver is a primitive
+    When the target-matched compiler graph binds its concrete implementation
+    Then UORust can present the implementation to the ordinary SDK trial
+    But an unrelated trait with the same method name cannot use that implementation

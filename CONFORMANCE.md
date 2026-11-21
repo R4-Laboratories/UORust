@@ -147,6 +147,7 @@ model does not sanction.
 | `UE-124` | `build` | A native lowering residue may retry the same function through the pinned compiler's paired runtime MIR, preserving its argument and result interface, dependency checks and SDK proof requirements |
 | `UE-125` | `build` | A native translation with a blocked transitive call may select a content-bound compiler provider with a closed dependency graph, retaining ordinary providers where possible and requiring the existing SDK proof |
 | `UE-126` | `build` | An exact SDK refusal of a native model can select a paired compiler representation with the same native interface for a separately bound SDK decision |
+| `UE-127` | `build` | A qualified standard trait call on a primitive receiver may import its unique concrete implementation from the target-matched compiler library, retaining trait ownership, type bindings and the normal proof boundary |
 
 ## factory
 

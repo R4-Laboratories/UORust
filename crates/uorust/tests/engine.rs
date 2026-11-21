@@ -12794,3 +12794,40 @@ fn exact_proof_residue_selects_compiler_representation_ue_126() {
     assert_eq!(candidate(cache), primary);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn primitive_trait_provider_uses_compiler_ownership_ue_127() {
+    let dir = scratch("scalar-compiler-provider", &[
+        ("Cargo.toml", "[package]\nname=\"scalar_provider\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
+        ("src/lib.rs", "pub fn get_seed(flag:bool,input:u64)->u64 {let mut value=<u64 as Default>::default(); if flag {value=input;} value}\n")
+    ]);
+    let dump = dumped(&dir, "scalar-compiler-provider");
+    // The primary compiler body itself contains the qualified trait call.
+    let index = dump.join("lib-scalar_provider/residue-mir/pairs.json");
+    if index.exists() {
+        std::fs::remove_file(index).unwrap();
+    }
+    let mut opts = options("scalar_provider");
+    opts.mir = Some(mir_options(
+        dump.clone(),
+        Default::default(),
+        uorust::mir::Trial::All,
+    ));
+    let files = uorust::project_workspace(&dir, &opts).unwrap();
+    let listing = text(&files, uorust::mir::CANDIDATES);
+    assert!(
+        listing.contains("scalar_provider::get_seed") && listing.contains("compilerLibrary"),
+        "primary compiler body did not bind the standard trait provider"
+    );
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("scalar_provider"),
+        &dump,
+        &dir.join("verdicts.toml"),
+        &dir.join("trial"),
+        4,
+    )
+    .unwrap();
+    assert_eq!((proof.proved, proof.refused), (1, 0), "{proof:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -7776,6 +7776,14 @@ impl Fun<'_, '_> {
                             .compiler_shared(owner, instance, callee, args, texts, dest, dt, st);
                     }
                 }
+                if library.is_none() {
+                    if let Some((owner, instance)) =
+                        super::link::primitive_trait_instance(callee, texts, dest, self.cx.layouts)
+                    {
+                        return self
+                            .compiler_shared(owner, instance, callee, args, texts, dest, dt, st);
+                    }
+                }
                 Err(match unimplemented {
                     Some(why) => kind("Instantiation", &why),
                     None => kind(k, &erase(callee)),

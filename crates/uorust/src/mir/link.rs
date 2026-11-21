@@ -1631,6 +1631,62 @@ pub(crate) fn compiler_library_for(
     source.matches(layouts).then_some(&source.graph)
 }
 
+/// Resolve a compiler-qualified standard trait on a primitive. Macro expansion
+/// spans can own several impls. A concrete result witnesses the implementor
+/// only when the pinned Rust declaration specifies that result as `Self`.
+pub(crate) fn primitive_trait_instance(
+    callee: &str,
+    texts: &[Option<String>],
+    dest: &str,
+    layouts: &[super::layout::DataLayout],
+) -> Option<(&'static CoreLink, Instance)> {
+    let (receiver, _) = callee.strip_prefix('<')?.split_once(" as ")?;
+    if !crate::lift::PRIMITIVE_TYPES.contains(&receiver)
+        || !(callee.contains(" as std::") || callee.contains(" as core::"))
+    {
+        return None;
+    }
+    let link = compiler_library_for(layouts)?;
+    let (method, owner, reference) = link.decls.dispatch_reference("", callee)?;
+    let path = reference.strip_prefix("core::")?;
+    let leaf = path.rsplit("::").next()?;
+    if owner != receiver
+        || path.contains('<')
+        || link
+            .decls
+            .traits
+            .iter()
+            .filter(|p| p.rsplit("::").next() == Some(leaf))
+            .count()
+            != 1
+    {
+        return None;
+    }
+    let instance = link.imported_instance(callee, texts, dest)?;
+    let (_, span) = instance.path.rsplit_once("<impl at ")?;
+    let (span, _) = span.split_once('>')?;
+    let (trait_name, ty) = link.impls.get(span)?;
+    if trait_name.as_deref() != Some(leaf) {
+        return None;
+    }
+    if ty != receiver {
+        let result = instance.text.lines().find_map(|line| {
+            line.strip_prefix("fn ")?
+                .rsplit_once(") -> ")?
+                .1
+                .strip_suffix(" {")
+        })?;
+        if ty != "_"
+            || dest != receiver
+            || result != receiver
+            || !super::core::standard_self_result(path, &method)
+        {
+            return None;
+        }
+    }
+    Some((link, instance))
+}
+
 /// Retained constants use their captured provider and exact target layout.
 pub(crate) fn compiler_constant_for(
     printed: &str,
@@ -2113,6 +2169,33 @@ mod captured_library_tests {
         let target =
             super::super::layout::DataLayout::parse("other-target", &source.data_layout).unwrap();
         assert!(!source.matches(&[target]));
+    }
+
+    #[test]
+    fn primitive_trait_binding_checks_path_owner_result_and_target_ue_127() {
+        let source = compiler_library();
+        let layout =
+            super::super::layout::DataLayout::parse(&source.target, &source.data_layout).unwrap();
+        let query = "<u64 as std::default::Default>::default";
+        let pick =
+            |call, dest| primitive_trait_instance(call, &[], dest, std::slice::from_ref(&layout));
+        let (_, instance) = pick(query, "u64").expect("scalar impl with Self result");
+        assert!(instance
+            .text
+            .lines()
+            .any(|line| line.starts_with("fn ") && line.ends_with(") -> u64 {")));
+        assert!(pick(query, "u32").is_none());
+        for name in [
+            "<u64 as local::default::Default>::default",
+            "<u64 as core::foreign::Default>::default",
+            "<Consumer as std::default::Default>::default",
+            "<u64 as std::default::Default<u32>>::default",
+        ] {
+            assert!(pick(name, "u64").is_none(), "{name}");
+        }
+        let other =
+            super::super::layout::DataLayout::parse("other-target", &source.data_layout).unwrap();
+        assert!(primitive_trait_instance(query, &[], "u64", &[other]).is_none());
     }
 
     #[test]

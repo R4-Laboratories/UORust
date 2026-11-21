@@ -813,3 +813,9 @@ id = "UE-126"
 level = "build"
 suite = "engine"
 statement = "An exact SDK refusal of a native model can select a paired compiler representation with the same native interface for a separately bound SDK decision"
+
+[[id]]
+id = "UE-127"
+level = "build"
+suite = "engine"
+statement = "A qualified standard trait call on a primitive receiver may import its unique concrete implementation from the target-matched compiler library, retaining trait ownership, type bindings and the normal proof boundary"

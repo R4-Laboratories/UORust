@@ -678,6 +678,8 @@ impl CoreStruct {
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(from = "DeclarationSnapshot", into = "DeclarationSnapshot")]
 pub(crate) struct CoreDecls {
+    /// Standard declaration evidence, carried separately from historical MIR graph snapshots.
+    self_results: BTreeSet<String>,
     pub(crate) structs: Vec<CoreStruct>,
     /// Source schemas with conditional fields or variants need target selection.
     conditional: BTreeSet<String>,
@@ -694,7 +696,7 @@ pub(crate) struct CoreDecls {
     /// The intrinsics core declares without a body of their own, by path.
     pub(crate) intrinsics: std::collections::BTreeSet<String>,
     /// The traits core declares, by path: a field's trait object names one.
-    traits: std::collections::BTreeSet<String>,
+    pub(crate) traits: std::collections::BTreeSet<String>,
     /// The unions core declares (`MaybeUninit`), by path: a path a `use`
     /// names one by resolves to it, though no record is made of it here.
     unions: std::collections::BTreeSet<String>,
@@ -732,6 +734,32 @@ pub(crate) struct CoreDecls {
 }
 
 impl CoreDecls {
+    fn record_trait(&mut self, path: String, item: &syn::ItemTrait) {
+        self.traits.insert(path.clone());
+        self.trait_params
+            .insert(path.clone(), generic_names(&item.generics));
+        let conditional = |attrs: &[syn::Attribute]| {
+            attrs
+                .iter()
+                .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
+        };
+        if !item.generics.params.is_empty() || conditional(&item.attrs) {
+            return;
+        }
+        for member in &item.items {
+            let syn::TraitItem::Fn(method) = member else {
+                continue;
+            };
+            if method.sig.generics.params.is_empty()
+                && !conditional(&method.attrs)
+                && matches!(&method.sig.output, syn::ReturnType::Type(_, ty) if matches!(&**ty, syn::Type::Path(p) if p.qself.is_none() && p.path.is_ident("Self")))
+            {
+                self.self_results
+                    .insert(format!("{path}::{}", method.sig.ident));
+            }
+        }
+    }
+
     pub(crate) fn dispatch_reference(
         &self,
         module: &str,
@@ -1301,9 +1329,7 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                     });
                 }
                 syn::Item::Trait(t) => {
-                    out.traits.insert(at(t.ident.to_string()));
-                    out.trait_params
-                        .insert(at(t.ident.to_string()), generic_names(&t.generics));
+                    out.record_trait(at(t.ident.to_string()), t);
                 }
                 syn::Item::Union(u) => {
                     out.unions.insert(at(u.ident.to_string()));
@@ -1472,9 +1498,7 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                             .map(|(_, t)| t.clone())
                             .collect();
                         if let Ok(t) = syn::parse2::<syn::ItemTrait>(rest) {
-                            out.traits.insert(at(t.ident.to_string()));
-                            out.trait_params
-                                .insert(at(t.ident.to_string()), generic_names(&t.generics));
+                            out.record_trait(at(t.ident.to_string()), &t);
                         }
                     }
                 }
@@ -3069,6 +3093,7 @@ impl From<CoreDecls> for DeclarationSnapshot {
 impl From<DeclarationSnapshot> for CoreDecls {
     fn from(value: DeclarationSnapshot) -> Self {
         Self {
+            self_results: BTreeSet::new(),
             structs: value.structs,
             conditional: value.conditional,
             ambiguous_aliases: value.ambiguous_aliases,
@@ -3098,6 +3123,8 @@ struct StandardDeclarations {
     source_sha256: String,
     declarations_sha256: String,
     declarations: CoreDecls,
+    self_results: BTreeSet<String>,
+    self_results_sha256: String,
 }
 
 #[cfg(test)]
@@ -3143,6 +3170,10 @@ assert actual=={p for p in expected if p.endswith('.rs')}, 'unregistered or miss
                 toolchain: super::super::spec::TOOLCHAIN.into(),
                 source_sha256: pin.into(),
                 declarations_sha256,
+                self_results_sha256: crate::project::sha(
+                    &serde_json::to_vec(&declarations.self_results).unwrap(),
+                ),
+                self_results: declarations.self_results.clone(),
                 declarations,
             };
             let bytes = serde_json::to_vec_pretty(&source).unwrap();
@@ -3184,8 +3215,24 @@ fn standard_declarations() -> &'static CoreDecls {
                 &serde_json::to_vec(&source.declarations).expect("declaration identity")
             )
         );
-        source.declarations
+        assert_eq!(
+            source.self_results_sha256,
+            crate::project::sha(
+                &serde_json::to_vec(&source.self_results).expect("self-result declarations")
+            )
+        );
+        CoreDecls {
+            self_results: source.self_results,
+            ..source.declarations
+        }
     })
+}
+
+/// A concrete result of this slot identifies the implementor in macro-generated MIR.
+pub(crate) fn standard_self_result(trait_path: &str, method: &str) -> bool {
+    standard_declarations()
+        .self_results
+        .contains(&format!("{trait_path}::{method}"))
 }
 
 /// Import exact closed record schemas; operation semantics remain in the
