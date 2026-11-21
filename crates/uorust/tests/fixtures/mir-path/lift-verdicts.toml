@@ -25,8 +25,8 @@ axioms = { anyAbove23ecb9f545055ae9c2ea1b8a779173dae935bbdb90a90c4ddcf79c5a4d8eb
 [[verdict]]
 kappa = "38a061380e7872cbfcbfb89fb14f8b7cb176bedc7a1bd30a6fa957848ca98ebb"
 function = "walk::through_raw"
-digest = "9d31d4d03846dcfb9049812494592f2556eaceb25a307fd5a9ac5dddc53b7442"
-model_context_sha256 = "fd3967992a65d96c0e6e6f09bb4da535f9d25dc5794eb4451778d01987cbf109"
+digest = "15901861672ac283310cb913a62e48a7cdf941236235a7feeb52d224b011a70a"
+model_context_sha256 = "cee8e988c258d4c28b3ff4aead5f8ab94882b173499d6e9dcdf9f77b62462da4"
 status = "proved"
 axioms = { holds_throughRaw38a061380e7872cbfcbfb89fb14f8b7cb176bedc7a1bd30a6fa957848ca98ebb_0 = ["Classical.choice", "Quot.sound", "propext"], holds_throughRaw38a061380e7872cbfcbfb89fb14f8b7cb176bedc7a1bd30a6fa957848ca98ebb_1 = ["Classical.choice", "Quot.sound", "propext"] }
 
@@ -65,10 +65,10 @@ axioms = { above8ae97d071c314712f0ba17c7bf819fffc13f176a947d64f0e0240081af0d8bfd
 [[verdict]]
 kappa = "92f29729e59db6f0ba761fd066a311b0e1e7a7ee3974ce2a343a7651623672b0"
 function = "walk::count"
-digest = "596671cd34e7eb0e789b576214364136a65b59e9e1483cb77b0134f3230e3e72"
-model_context_sha256 = "59d36e3253fadf46bba83d8d8062e66e5f9d1a9dc23c89a68a478c486caed01f"
-status = "refused"
-cause = "LLV7002: Lean rejected `Walk.Behavior` (error): omega could not prove the goal:"
+digest = "1767d64c900dd0f6df5eb913bf2032e5dd61019bf690797b764f0983d17c6b09"
+model_context_sha256 = "9513b183d21349bfcb284c4ed749492c3bb9bf8cf65a5f0a16b261f1ddf2241f"
+status = "proved"
+axioms = { nativeOutcome92d6de9697769c368dc301d3ee23cfcfa6b61d189f34bb98096cd6664b2739ef = ["Quot.sound", "propext"] }
 
 [[verdict]]
 kappa = "bf5318cb32224baecdb3585eb7804388dee5e3f754b73a02e8f01808b72e52d5"
@@ -103,9 +103,25 @@ status = "proved"
 axioms = { anyAbove23ecb9f545055ae9c2ea1b8a779173dae935bbdb90a90c4ddcf79c5a4d8eb32f = ["Quot.sound", "propext"], holds_anyAbove23ecb9f545055ae9c2ea1b8a779173dae935bbdb90a90c4ddcf79c5a4d8eb32f_0 = ["propext"], stdSliceIterIterAnyClosureSrcLibRs1673916742U32 = ["Quot.sound", "propext"] }
 
 [[prior_verdict]]
+kappa = "38a061380e7872cbfcbfb89fb14f8b7cb176bedc7a1bd30a6fa957848ca98ebb"
+function = "walk::through_raw"
+digest = "9d31d4d03846dcfb9049812494592f2556eaceb25a307fd5a9ac5dddc53b7442"
+model_context_sha256 = "fd3967992a65d96c0e6e6f09bb4da535f9d25dc5794eb4451778d01987cbf109"
+status = "proved"
+axioms = { holds_throughRaw38a061380e7872cbfcbfb89fb14f8b7cb176bedc7a1bd30a6fa957848ca98ebb_0 = ["Classical.choice", "Quot.sound", "propext"], holds_throughRaw38a061380e7872cbfcbfb89fb14f8b7cb176bedc7a1bd30a6fa957848ca98ebb_1 = ["Classical.choice", "Quot.sound", "propext"] }
+
+[[prior_verdict]]
 kappa = "6783f5d021c2a4f1192e0b3979ca4ca082085b84380e1c2d2abaa545cc4019e0"
 function = "walk::first_named"
 digest = "bcb062fee7bfdb7b34f998ade898324675d550453ceddd187ac7156649036755"
 model_context_sha256 = "14b0f6cab24942d211adc2dd510d344d49428af45fe77650154181a0fddb8061"
 status = "proved"
 axioms = { closureFirstNamed0 = ["Classical.choice", "Quot.sound", "propext"], decreases_stdSliceIterIterFindClosureSrcLibRs1802318026StrLoop1_0 = ["Classical.choice", "Quot.sound", "propext"], firstNamed6783f5d021c2a4f1192e0b3979ca4ca082085b84380e1c2d2abaa545cc4019e0 = ["Classical.choice", "Quot.sound", "propext"], firstNamed6783f5d021c2a4f1192e0b3979ca4ca082085b84380e1c2d2abaa545cc4019e0Loop1 = ["Classical.choice", "Quot.sound", "propext"], holds_firstNamed6783f5d021c2a4f1192e0b3979ca4ca082085b84380e1c2d2abaa545cc4019e0_0 = ["propext"], stdSliceIterIterFindClosureSrcLibRs1802318026Str = ["Classical.choice", "Quot.sound", "propext"], stdSliceIterIterFindClosureSrcLibRs1802318026StrLoop1 = ["Classical.choice", "Quot.sound", "propext"] }
+
+[[prior_verdict]]
+kappa = "92f29729e59db6f0ba761fd066a311b0e1e7a7ee3974ce2a343a7651623672b0"
+function = "walk::count"
+digest = "596671cd34e7eb0e789b576214364136a65b59e9e1483cb77b0134f3230e3e72"
+model_context_sha256 = "59d36e3253fadf46bba83d8d8062e66e5f9d1a9dc23c89a68a478c486caed01f"
+status = "refused"
+cause = "LLV7002: Lean rejected `Walk.Behavior` (error): omega could not prove the goal:"
