@@ -6209,7 +6209,7 @@ fn mir_lift(
     // alter a callee while its stable Rust name and its caller's text stay
     // the same. Sorted closures also cover recursive components.
     // Rebind after a changed semantic ABI, retaining exact normal receipts.
-    for view_round in 0..2 {
+    let bind = |done: &mut BTreeMap<String, Translation>| {
         for translation in done.values_mut() {
             let text: String = translation
                 .lowered
@@ -6252,37 +6252,34 @@ fn mir_lift(
         for (name, digest) in digests {
             done.get_mut(&name).expect("translation key").digest = digest;
         }
-        let rooted = native_model_contexts(&done, source_models, source_types, lifted, &ctx.limits);
+        let rooted = native_model_contexts(done, source_models, source_types, lifted, &ctx.limits);
         for (name, model) in rooted {
             done.get_mut(&name)
                 .expect("translation key")
                 .model_context_sha256 = model;
         }
-        if view_round == 1 {
-            break;
-        }
-        let mut selected: BTreeSet<_> = todo
-            .iter()
-            .filter(|(_, name, body)| {
-                let Some(t) = done.get(name) else {
-                    return false;
-                };
-                t.lowered.library_outcomes
-                    || body.blocks.iter().any(|block| {
-                        matches!(
-                            block.terminator,
-                            crate::mir::ir::IrTerminator::Assert { .. }
-                        )
-                    }) && options
-                        .verdicts
-                        .matching(&t.kappa, &t.digest, t.model_context_sha256.as_deref())
-                        .is_some_and(|v| matches!(v.status, Decision::Refused(_)))
-            })
-            .map(|(_, name, _)| name.clone())
-            .collect();
-        if selected.is_empty() {
-            break;
-        }
+    };
+    bind(&mut done);
+    let mut selected: BTreeSet<_> = todo
+        .iter()
+        .filter(|(_, name, body)| {
+            let Some(t) = done.get(name) else {
+                return false;
+            };
+            t.lowered.library_outcomes
+                || body.blocks.iter().any(|block| {
+                    matches!(
+                        block.terminator,
+                        crate::mir::ir::IrTerminator::Assert { .. }
+                    )
+                }) && options
+                    .verdicts
+                    .matching(&t.kappa, &t.digest, t.model_context_sha256.as_deref())
+                    .is_some_and(|v| matches!(v.status, Decision::Refused(_)))
+        })
+        .map(|(_, name, _)| name.clone())
+        .collect();
+    if !selected.is_empty() {
         // The same native dependency graph owns the changed ABI at every
         // consumer. A caller cannot observe a partial callee as a total one.
         loop {
@@ -6344,8 +6341,52 @@ fn mir_lift(
             done.insert(name.clone(), translation);
             changed = true;
         }
-        if !changed {
-            break;
+        if changed {
+            bind(&mut done);
+        }
+    }
+    // Only the verifier can reject a model. A different compiler representation
+    // of that function must re-enter admission under its own dependency binding.
+    if !dumps.residual_bodies.is_empty() {
+        let mut changed = false;
+        for (r, name, body) in &todo {
+            let Some(primary) = done.get(name) else {
+                continue;
+            };
+            let Some(verdict) = options.verdicts.matching(
+                &primary.kappa,
+                &primary.digest,
+                primary.model_context_sha256.as_deref(),
+            ) else {
+                continue;
+            };
+            let Decision::Refused(reason) = &verdict.status else {
+                continue;
+            };
+            let Some((alternate, before, after)) = dumps.alternate(ctx.crate_ident(*r), body)
+            else {
+                continue;
+            };
+            let mut cx = context(*r);
+            cx.callees = &native_callees;
+            cx.compiler_bindings = &native_bindings;
+            let Ok(other) = translate(*r, name, alternate, &cx) else {
+                continue;
+            };
+            // Consumers were lowered against this ABI. A new native edge or
+            // outcome convention requires the ordinary graph selection stage.
+            if other.lowered.abi != primary.lowered.abi
+                || other.lowered.library_outcomes != primary.lowered.library_outcomes
+                || !other.lowered.calls.is_subset(&primary.lowered.calls)
+            {
+                continue;
+            }
+            recoveries.insert(*r, (format!("mir::Verdict: {reason}"), before, after));
+            done.insert(name.clone(), other);
+            changed = true;
+        }
+        if changed {
+            bind(&mut done);
         }
     }
     // Admission: a verdict of the digest, or the trial; then every

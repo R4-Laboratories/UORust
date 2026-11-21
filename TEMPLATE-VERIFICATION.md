@@ -2161,3 +2161,9 @@ branch. UORust identifies the unavailable callee in the original residue and
 the pinned SDK proves the recovered caller. Removing the pair reopens that
 caller. The graph test covers a recursive component, a chain with no
 provider, and a closed primary provider that must retain precedence.
+
+UE-126 uses a planted exact-context refusal to exercise the compiler-provider
+choice. The original projector selected the refused model again. The fixed
+projector selects the model in which the compiler eliminated a constant branch,
+and the pinned SDK proves it. Changing only the refusal's rooted context leaves
+the primary selected. The planted refusal grants no proof credit.

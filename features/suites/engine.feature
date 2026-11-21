@@ -880,3 +880,10 @@ Feature: engine
     When a pinned compiler representation removes the unavailable dependency
     Then the graph selects the closed representation for the ordinary SDK trial
     But a provider with another missing transitive call cannot close the residue
+
+  @UE-126 @build
+  Scenario: An SDK refusal selects a different compiler model
+    Given a native translation with a pinned alternative compiler body
+    When the SDK refuses the current model at its exact input binding
+    Then the alternative with the same native interface has its own SDK trial
+    But a refusal from a different model cannot select the alternative

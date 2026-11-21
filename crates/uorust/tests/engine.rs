@@ -12733,3 +12733,64 @@ fn dependency_residue_routes_a_closed_runtime_provider_ue_125() {
         .any(|r| r["function"].as_str() == Some("pass_graph::caller")));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn exact_proof_residue_selects_compiler_representation_ue_126() {
+    use uorust::mir::verdict::{Decision, Verdict, Verdicts};
+    let dir = scratch("compiler-proof-residue", &[
+        ("Cargo.toml", "[package]\nname=\"proof_pair\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
+        ("src/lib.rs", "pub fn choose(mut x:u32)->u32 { let a=3u32; if a==0 {x=!x;} x }\n"),
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n")
+    ]);
+    let dump = dumped(&dir, "proof-pair");
+    let candidate = |register: Verdicts| {
+        let mut opts = options("proof_pair");
+        opts.mir = Some(mir_options(dump.clone(), register, uorust::mir::Trial::All));
+        let files = uorust::project_workspace(&dir, &opts).unwrap();
+        text(&files, uorust::mir::CANDIDATES)
+            .parse::<toml::Table>()
+            .unwrap()["candidate"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["function"].as_str() == Some("proof_pair::choose"))
+            .expect("native function in the compiler register")
+            .clone()
+    };
+    let primary = candidate(Verdicts::default());
+    let kappa = primary["kappa"].as_str().unwrap();
+    let refused = Verdict {
+        function: "proof_pair::choose".into(),
+        digest: primary["digest"].as_str().unwrap().into(),
+        model_context_sha256: Some(primary["model_context_sha256"].as_str().unwrap().into()),
+        status: Decision::Refused("planted SDK refusal".into()),
+        axioms: Default::default(),
+    };
+    let mut cache = Verdicts::default();
+    cache.rows.insert(kappa.into(), refused.clone());
+    let recovered = candidate(cache.clone());
+    assert_ne!(
+        recovered["model_context_sha256"], primary["model_context_sha256"],
+        "refused model remained selected"
+    );
+    assert!(recovered["primary_residue"]
+        .as_str()
+        .unwrap()
+        .contains("planted SDK refusal"));
+    assert_eq!(recovered["trial"].as_bool(), Some(true));
+    let path = dir.join("verdicts.toml");
+    std::fs::write(&path, cache.to_text()).unwrap();
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("proof_pair"),
+        &dump,
+        &path,
+        &dir.join("trial"),
+        4,
+    )
+    .unwrap();
+    assert_eq!((proof.proved, proof.refused), (1, 0), "{proof:?}");
+    cache.rows.get_mut(kappa).unwrap().model_context_sha256 = Some("0".repeat(64));
+    assert_eq!(candidate(cache), primary);
+    std::fs::remove_dir_all(dir).unwrap();
+}

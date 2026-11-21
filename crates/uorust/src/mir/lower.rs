@@ -358,7 +358,7 @@ pub(crate) struct Lowered {
     pub(crate) aux: BTreeMap<String, Decl>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NativeAbi {
     pub(crate) parameters: Vec<Ty>,
     pub(crate) result: Ty,

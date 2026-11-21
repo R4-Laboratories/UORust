@@ -807,3 +807,9 @@ id = "UE-125"
 level = "build"
 suite = "engine"
 statement = "A native translation with a blocked transitive call may select a content-bound compiler provider with a closed dependency graph, retaining ordinary providers where possible and requiring the existing SDK proof"
+
+[[id]]
+id = "UE-126"
+level = "build"
+suite = "engine"
+statement = "An exact SDK refusal of a native model can select a paired compiler representation with the same native interface for a separately bound SDK decision"
