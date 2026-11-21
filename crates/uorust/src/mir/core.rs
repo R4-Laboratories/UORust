@@ -494,6 +494,7 @@ pub(crate) fn shard(
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -672,6 +673,13 @@ impl CoreStruct {
     }
 }
 
+/// Exact positions where a standard trait declaration names its implementor.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct SelfSlots {
+    pub(crate) returns_self: bool,
+    pub(crate) inputs: BTreeMap<usize, String>,
+}
+
 /// What core's source declares that names its types: its structs and enums
 /// of unit variants, and each module's `use` names, by module and name, to
 /// the path each names from core's root.
@@ -679,7 +687,7 @@ impl CoreStruct {
 #[serde(from = "DeclarationSnapshot", into = "DeclarationSnapshot")]
 pub(crate) struct CoreDecls {
     /// Standard declaration evidence, carried separately from historical MIR graph snapshots.
-    self_results: BTreeSet<String>,
+    self_slots: BTreeMap<String, SelfSlots>,
     pub(crate) structs: Vec<CoreStruct>,
     /// Source schemas with conditional fields or variants need target selection.
     conditional: BTreeSet<String>,
@@ -750,12 +758,42 @@ impl CoreDecls {
             let syn::TraitItem::Fn(method) = member else {
                 continue;
             };
-            if method.sig.generics.params.is_empty()
-                && !conditional(&method.attrs)
-                && matches!(&method.sig.output, syn::ReturnType::Type(_, ty) if matches!(&**ty, syn::Type::Path(p) if p.qself.is_none() && p.path.is_ident("Self")))
-            {
-                self.self_results
-                    .insert(format!("{path}::{}", method.sig.ident));
+            if !method.sig.generics.params.is_empty() || conditional(&method.attrs) {
+                continue;
+            }
+            let is_self = |ty: &syn::Type| matches!(ty, syn::Type::Path(p) if p.qself.is_none() && p.path.is_ident("Self"));
+            let returns_self =
+                matches!(&method.sig.output, syn::ReturnType::Type(_, ty) if is_self(ty));
+            let inputs = method
+                .sig
+                .inputs
+                .iter()
+                .enumerate()
+                .filter_map(|(index, arg)| {
+                    let ty =
+                        syn::parse_str::<syn::Type>(&super::identity::signature_input(arg)).ok()?;
+                    let prefix = match &ty {
+                        syn::Type::Reference(r) if is_self(&r.elem) => {
+                            if r.mutability.is_some() {
+                                "&mut "
+                            } else {
+                                "&"
+                            }
+                        }
+                        t if is_self(t) => "",
+                        _ => return None,
+                    };
+                    Some((index, prefix.to_string()))
+                })
+                .collect::<BTreeMap<_, _>>();
+            if returns_self || !inputs.is_empty() {
+                self.self_slots.insert(
+                    format!("{path}::{}", method.sig.ident),
+                    SelfSlots {
+                        returns_self,
+                        inputs,
+                    },
+                );
             }
         }
     }
@@ -3093,7 +3131,7 @@ impl From<CoreDecls> for DeclarationSnapshot {
 impl From<DeclarationSnapshot> for CoreDecls {
     fn from(value: DeclarationSnapshot) -> Self {
         Self {
-            self_results: BTreeSet::new(),
+            self_slots: BTreeMap::new(),
             structs: value.structs,
             conditional: value.conditional,
             ambiguous_aliases: value.ambiguous_aliases,
@@ -3123,8 +3161,8 @@ struct StandardDeclarations {
     source_sha256: String,
     declarations_sha256: String,
     declarations: CoreDecls,
-    self_results: BTreeSet<String>,
-    self_results_sha256: String,
+    self_slots: BTreeMap<String, SelfSlots>,
+    self_slots_sha256: String,
 }
 
 #[cfg(test)]
@@ -3170,10 +3208,10 @@ assert actual=={p for p in expected if p.endswith('.rs')}, 'unregistered or miss
                 toolchain: super::super::spec::TOOLCHAIN.into(),
                 source_sha256: pin.into(),
                 declarations_sha256,
-                self_results_sha256: crate::project::sha(
-                    &serde_json::to_vec(&declarations.self_results).unwrap(),
+                self_slots_sha256: crate::project::sha(
+                    &serde_json::to_vec(&declarations.self_slots).unwrap(),
                 ),
-                self_results: declarations.self_results.clone(),
+                self_slots: declarations.self_slots.clone(),
                 declarations,
             };
             let bytes = serde_json::to_vec_pretty(&source).unwrap();
@@ -3216,23 +3254,23 @@ fn standard_declarations() -> &'static CoreDecls {
             )
         );
         assert_eq!(
-            source.self_results_sha256,
+            source.self_slots_sha256,
             crate::project::sha(
-                &serde_json::to_vec(&source.self_results).expect("self-result declarations")
+                &serde_json::to_vec(&source.self_slots).expect("trait Self positions")
             )
         );
         CoreDecls {
-            self_results: source.self_results,
+            self_slots: source.self_slots,
             ..source.declarations
         }
     })
 }
 
-/// A concrete result of this slot identifies the implementor in macro-generated MIR.
-pub(crate) fn standard_self_result(trait_path: &str, method: &str) -> bool {
+/// Identify an implementor through the exact method signature in the pinned source.
+pub(crate) fn standard_self_slots(trait_path: &str, method: &str) -> Option<&'static SelfSlots> {
     standard_declarations()
-        .self_results
-        .contains(&format!("{trait_path}::{method}"))
+        .self_slots
+        .get(&format!("{trait_path}::{method}"))
 }
 
 /// Import exact closed record schemas; operation semantics remain in the

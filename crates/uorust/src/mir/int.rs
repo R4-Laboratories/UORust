@@ -181,6 +181,18 @@ pub(crate) fn less(x: &str, y: &str, int: Int) -> String {
     }
 }
 
+/// The result of Rust's three-way comparison in both its MIR and intrinsic forms.
+pub(crate) fn compare(a: &str, b: &str, int: Int) -> String {
+    let lt = less(a, b, int);
+    let v = crate::order::ordering_value;
+    format!(
+        "(if {lt} then {} else (if ({a} =? {b}) then {} else {}))",
+        v("Less"),
+        v("Equal"),
+        v("Greater")
+    )
+}
+
 /// `x as to`, for `x` of the type `from`: wrap, or sign-extend. The value,
 /// and the condition under which it is the cast's result on every declared
 /// target (`None` when it always is).

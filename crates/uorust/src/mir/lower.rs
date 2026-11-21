@@ -117,6 +117,7 @@ impl Callee {
 
 /// Actual compiler body and its definition's own type environment.
 pub(crate) struct CompilerDefinition<'a> {
+    pub(crate) sysroot_unshadowed: bool,
     pub(crate) body: &'a IrBody,
     pub(crate) types: &'a Types,
     pub(crate) source_sigs: &'a BTreeMap<String, lift::Sig>,
@@ -241,6 +242,7 @@ pub(crate) struct Cx<'a> {
     pub(crate) compiler_scope: String,
     pub(crate) compiler_definitions: &'a BTreeMap<String, CompilerDefinition<'a>>,
     pub(crate) compiler_bindings: &'a super::identity::Bindings,
+    pub(crate) sysroot_unshadowed: bool,
     pub(crate) consumer_dispatch: Option<&'a ConsumerDispatch<'a>>,
     pub(crate) dictionary_frames: &'a BTreeMap<String, DictionaryFrame>,
     pub(crate) closure_scopes: &'a BTreeMap<String, String>,
@@ -325,6 +327,7 @@ impl<'a> Cx<'a> {
             compiler_scope: self.compiler_scope.clone(),
             compiler_definitions: self.compiler_definitions,
             compiler_bindings: self.compiler_bindings,
+            sysroot_unshadowed: self.sysroot_unshadowed,
             consumer_dispatch: self.consumer_dispatch,
             dictionary_frames: self.dictionary_frames,
             closure_scopes: self.closure_scopes,
@@ -5882,6 +5885,14 @@ impl Fun<'_, '_> {
             };
             kind(op.path(), &format!("on {} and {}", name(&xt), name(&yt)))
         };
+        // The same compiler intrinsic can arrive already lowered to a MIR comparison.
+        if op == B::Cmp && xt == yt {
+            let int = Int::of(&xt, self.cx.widths).ok_or_else(bad)?;
+            return Ok(Val::V(
+                super::int::compare(&x, &y, int),
+                Ty::Named(crate::order::ORDERING.into()),
+            ));
+        }
         // IEEE 754's operations and comparisons: the prelude's model.
         if let (Ty::Float(f), true) = (&xt, xt == yt) {
             let (name, t) = match op {
@@ -7776,7 +7787,7 @@ impl Fun<'_, '_> {
                             .compiler_shared(owner, instance, callee, args, texts, dest, dt, st);
                     }
                 }
-                if library.is_none() {
+                if library.is_none() && self.cx.sysroot_unshadowed {
                     if let Some((owner, instance)) =
                         super::link::primitive_trait_instance(callee, texts, dest, self.cx.layouts)
                     {
@@ -8131,14 +8142,7 @@ impl Fun<'_, '_> {
                 if at == bt && *dt == Ty::Named(crate::order::ORDERING.to_string()) =>
             {
                 let int = Int::of(at, self.cx.widths).ok_or_else(unmodeled)?;
-                let less = super::int::less(a, b, int);
-                let v = crate::order::ordering_value;
-                Ok(format!(
-                    "(if {less} then {} else (if ({a} =? {b}) then {} else {}))",
-                    v("Less"),
-                    v("Equal"),
-                    v("Greater")
-                ))
+                Ok(super::int::compare(a, b, int))
             }
             // An integer operation, by its rule in (bits, signed).
             (Some(M::Int), [(_, t), ..], _) if Int::of(t, self.cx.widths).is_some() => {
@@ -8565,6 +8569,7 @@ impl Fun<'_, '_> {
         cx.source_sigs = definition.source_sigs;
         cx.consts = definition.consts;
         cx.krate.clone_from(&definition.krate);
+        cx.sysroot_unshadowed = definition.sysroot_unshadowed;
         cx.library = None;
         cx.library_module.clear();
         // A compiler-generated definition owns its separately recorded target
@@ -11202,6 +11207,7 @@ mod tests {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -11366,6 +11372,7 @@ mod tests {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -11430,6 +11437,7 @@ mod tests {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -11506,6 +11514,7 @@ fn expose() -> impl Fn(u8) -> u8 {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -11566,6 +11575,7 @@ fn guarded(_1: u8) -> u8 {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -11618,6 +11628,7 @@ fn guarded(_1: u8) -> u8 {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),
@@ -11690,6 +11701,7 @@ fn guarded(_1: u8) -> u8 {
             compiler_scope: String::new(),
             compiler_definitions: &BTreeMap::new(),
             compiler_bindings: &BTreeMap::new(),
+            sysroot_unshadowed: false,
             consumer_dispatch: None,
             dictionary_frames: &BTreeMap::new(),
             closure_scopes: &BTreeMap::new(),

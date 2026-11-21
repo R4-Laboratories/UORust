@@ -62869,26 +62869,874 @@
       "unit::IsUnit": []
     }
   },
-  "self_results": [
-    "clone::Clone::clone",
-    "cmp::Ord::clamp",
-    "cmp::Ord::max",
-    "cmp::Ord::min",
-    "default::Default::default",
-    "intrinsics::fallback::CarrylessMul::carryless_mul",
-    "intrinsics::fallback::DisjointBitOr::disjoint_bitor",
-    "intrinsics::fallback::FunnelShift::unchecked_funnel_shl",
-    "intrinsics::fallback::FunnelShift::unchecked_funnel_shr",
-    "iter::range::Step::backward",
-    "iter::range::Step::backward_unchecked",
-    "iter::range::Step::forward",
-    "iter::range::Step::forward_unchecked",
-    "num::imp::dec2flt::Lemire::from_u64",
-    "num::imp::dec2flt::Lemire::pow10_fast_path",
-    "num::imp::flt2dec::decoder::DecodableFloat::min_pos_norm_value",
-    "num::imp::traits::FloatExt::from_u64_bits",
-    "ops::try_trait::Try::from_output",
-    "pat::RangePattern::sub_one"
-  ],
-  "self_results_sha256": "3324a699562ff7faf84e3018417eb095d7ff12389e8ea1a4b4abc4989be2dec7"
+  "self_slots": {
+    "alloc::global::GlobalAlloc::alloc": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "alloc::global::GlobalAlloc::alloc_zeroed": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "alloc::global::GlobalAlloc::dealloc": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "alloc::global::GlobalAlloc::realloc": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "any::Any::type_id": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "array::iter::iter_inner::PartialDrop::partial_drop": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "async_iter::async_iter::AsyncIterator::size_hint": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "async_iter::async_iter::IntoAsyncIterator::into_async_iter": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "clone::Clone::clone": {
+      "returns_self": true,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "clone::Clone::clone_from": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut ",
+        "1": "&"
+      }
+    },
+    "clone::CloneToUninit::clone_to_uninit": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "clone::uninit::CopySpec::clone_one": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "cmp::Eq::assert_fields_are_eq": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "cmp::Eq::assert_receiver_is_total_eq": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "cmp::Ord::clamp": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": "",
+        "2": ""
+      }
+    },
+    "cmp::Ord::cmp": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&",
+        "1": "&"
+      }
+    },
+    "cmp::Ord::max": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": ""
+      }
+    },
+    "cmp::Ord::min": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": ""
+      }
+    },
+    "default::Default::default": {
+      "returns_self": true,
+      "inputs": {}
+    },
+    "error::Error::cause": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "error::Error::description": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "error::Error::source": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "error::Error::type_id": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::Binary::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::Debug::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::Display::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::LowerExp::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::LowerHex::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::Octal::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::Pointer::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::UpperExp::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::UpperHex::fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "fmt::Write::write_char": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "fmt::Write::write_fmt": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "fmt::Write::write_str": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "fmt::float::GeneralFormat::already_rounded_value_should_use_exponential": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "future::into_future::IntoFuture::into_future": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "hash::Hasher::finish": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "hash::Hasher::write": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_i128": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_i16": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_i32": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_i64": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_i8": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_isize": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_length_prefix": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_str": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_u128": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_u16": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_u32": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_u64": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_u8": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "hash::Hasher::write_usize": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "intrinsics::fallback::CarryingMulAdd::carrying_mul_add": {
+      "returns_self": false,
+      "inputs": {
+        "0": "",
+        "1": "",
+        "2": "",
+        "3": ""
+      }
+    },
+    "intrinsics::fallback::CarrylessMul::carryless_mul": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": ""
+      }
+    },
+    "intrinsics::fallback::DisjointBitOr::disjoint_bitor": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": ""
+      }
+    },
+    "intrinsics::fallback::FunnelShift::unchecked_funnel_shl": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": ""
+      }
+    },
+    "intrinsics::fallback::FunnelShift::unchecked_funnel_shr": {
+      "returns_self": true,
+      "inputs": {
+        "0": "",
+        "1": ""
+      }
+    },
+    "iter::adapters::SourceIter::as_inner": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::adapters::zip::SpecTrustedRandomAccess::try_get_unchecked": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::adapters::zip::TrustedRandomAccessNoCoerce::size": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "iter::range::RangeInclusiveIteratorImpl::spec_next": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeInclusiveIteratorImpl::spec_next_back": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeIteratorImpl::spec_advance_back_by": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeIteratorImpl::spec_advance_by": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeIteratorImpl::spec_next": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeIteratorImpl::spec_next_back": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeIteratorImpl::spec_nth": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::RangeIteratorImpl::spec_nth_back": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::range::Step::backward": {
+      "returns_self": true,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::range::Step::backward_checked": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::range::Step::backward_unchecked": {
+      "returns_self": true,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::range::Step::forward": {
+      "returns_self": true,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::range::Step::forward_checked": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::range::Step::forward_unchecked": {
+      "returns_self": true,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::range::Step::steps_between": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&",
+        "1": "&"
+      }
+    },
+    "iter::traits::collect::IntoIterator::into_iter": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::double_ended::DoubleEndedIterator::advance_back_by": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::double_ended::DoubleEndedIterator::next_back": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::double_ended::DoubleEndedIterator::nth_back": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::exact_size::ExactSizeIterator::is_empty": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "iter::traits::exact_size::ExactSizeIterator::len": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "iter::traits::iterator::Iterator::__iterator_get_unchecked": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::iterator::Iterator::advance_by": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::iterator::Iterator::by_ref": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::iterator::Iterator::count": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::cycle": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::enumerate": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::flatten": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::fuse": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::intersperse": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::is_sorted": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::last": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::max": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::min": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::next": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::iterator::Iterator::nth": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "iter::traits::iterator::Iterator::peekable": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::rev": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::size_hint": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "iter::traits::iterator::Iterator::skip": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::step_by": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "iter::traits::iterator::Iterator::take": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "marker::FnPtr::addr": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "net::parser::ReadNumberHelper::checked_add": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "net::parser::ReadNumberHelper::checked_mul": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "num::imp::bignum::FullOps::full_div_rem": {
+      "returns_self": false,
+      "inputs": {
+        "0": "",
+        "1": "",
+        "2": ""
+      }
+    },
+    "num::imp::bignum::FullOps::full_mul_add": {
+      "returns_self": false,
+      "inputs": {
+        "0": "",
+        "1": "",
+        "2": "",
+        "3": ""
+      }
+    },
+    "num::imp::dec2flt::Lemire::from_u64": {
+      "returns_self": true,
+      "inputs": {}
+    },
+    "num::imp::dec2flt::Lemire::pow10_fast_path": {
+      "returns_self": true,
+      "inputs": {}
+    },
+    "num::imp::dec2flt::common::ByteSlice::offset_from": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&",
+        "1": "&"
+      }
+    },
+    "num::imp::dec2flt::common::ByteSlice::parse_digits": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "num::imp::dec2flt::common::ByteSlice::read_u64": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "num::imp::dec2flt::common::ByteSlice::write_u64": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "num::imp::flt2dec::decoder::DecodableFloat::min_pos_norm_value": {
+      "returns_self": true,
+      "inputs": {}
+    },
+    "num::imp::traits::Float::classify": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "num::imp::traits::Float::to_bits": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "num::imp::traits::FloatExt::from_u64_bits": {
+      "returns_self": true,
+      "inputs": {}
+    },
+    "num::imp::traits::FloatExt::integer_decode": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "ops::arith::Neg::neg": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "ops::bit::Not::not": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "ops::deref::Deref::deref": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "ops::deref::DerefMut::deref_mut": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "ops::drop::Drop::drop": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "ops::try_trait::Try::branch": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "ops::try_trait::Try::from_output": {
+      "returns_self": true,
+      "inputs": {}
+    },
+    "panic::PanicPayload::as_str": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "panic::PanicPayload::get": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "panic::PanicPayload::take_box": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "pat::RangePattern::sub_one": {
+      "returns_self": true,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "pin::helper::PinDerefMutHelper::deref_mut": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "random::RandomSource::fill_bytes": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "slice::GetDisjointMutIndex::is_in_bounds": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "slice::GetDisjointMutIndex::is_overlapping": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&",
+        "1": "&"
+      }
+    },
+    "slice::SlicePattern::as_slice": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "slice::cmp::SliceContains::slice_contains": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "slice::iter::SplitIter::finish": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "str::pattern::MultiCharEq::matches": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&mut "
+      }
+    },
+    "str::pattern::Pattern::as_utf8_pattern": {
+      "returns_self": false,
+      "inputs": {
+        "0": "&"
+      }
+    },
+    "str::pattern::Pattern::into_searcher": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "str::pattern::Pattern::is_contained_in": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "str::pattern::Pattern::is_prefix_of": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    },
+    "str::pattern::Pattern::strip_prefix_of": {
+      "returns_self": false,
+      "inputs": {
+        "0": ""
+      }
+    }
+  },
+  "self_slots_sha256": "583c9045729d31ee29a9e6f6ed9892b341c29eeb28e2d5dcd9d2151772c37a10"
 }

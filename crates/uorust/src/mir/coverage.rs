@@ -179,7 +179,7 @@ fn binop(k: MirBinOp) -> Coverage {
         }
         B::BitAnd | B::BitOr | B::BitXor => Coverage::Lowered("on bools; on integers residue"),
         B::Shl | B::ShlUnchecked | B::Shr | B::ShrUnchecked => Coverage::Residue("a shift"),
-        B::Cmp => Coverage::Residue("a three-way comparison"),
+        B::Cmp => Coverage::Lowered("the compiler intrinsic’s three-way comparison of integers"),
         B::Offset => Coverage::Residue("pointer arithmetic"),
     }
 }

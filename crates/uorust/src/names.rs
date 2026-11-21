@@ -3353,7 +3353,7 @@ impl TypeIdentity {
 }
 
 impl Resolver<'_> {
-    fn sysroot_unshadowed(&self, pkg: usize) -> bool {
+    pub(crate) fn sysroot_unshadowed(&self, pkg: usize) -> bool {
         self.sysroot_visibility[pkg]
     }
 

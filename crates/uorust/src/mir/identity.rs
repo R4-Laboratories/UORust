@@ -3,6 +3,24 @@ use crate::names::TypeIdentity;
 use quote::ToTokens;
 use std::collections::BTreeMap;
 
+/// Read a Rust signature argument, including receivers in their declared form.
+pub(crate) fn signature_input(p: &syn::FnArg) -> String {
+    match p {
+        syn::FnArg::Receiver(receiver) => match &receiver.kind {
+            syn::ReceiverKind::Value => "Self".into(),
+            syn::ReceiverKind::Reference(_, _, mutable) => if mutable.is_some() {
+                "&mut Self"
+            } else {
+                "&Self"
+            }
+            .into(),
+            syn::ReceiverKind::Typed(_, ty) => ty.to_token_stream().to_string(),
+            _ => String::new(),
+        },
+        syn::FnArg::Typed(p) => p.ty.to_token_stream().to_string(),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Method {
     owner: TypeIdentity,

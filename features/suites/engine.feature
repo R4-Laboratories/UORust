@@ -891,6 +891,7 @@ Feature: engine
   @UE-127 @build
   Scenario: A primitive receiver selects its compiler-owned implementation
     Given a qualified standard trait call whose receiver is a primitive
+    And its Rust declaration identifies Self in the inputs or the result
     When the target-matched compiler graph binds its concrete implementation
     Then UORust can present the implementation to the ordinary SDK trial
     But an unrelated trait with the same method name cannot use that implementation

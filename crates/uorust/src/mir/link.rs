@@ -1632,8 +1632,8 @@ pub(crate) fn compiler_library_for(
 }
 
 /// Resolve a compiler-qualified standard trait on a primitive. Macro expansion
-/// spans can own several impls. A concrete result witnesses the implementor
-/// only when the pinned Rust declaration specifies that result as `Self`.
+/// spans can own several impls. Concrete arguments and results witness the implementor
+/// only at the positions named `Self` in the pinned Rust declaration.
 pub(crate) fn primitive_trait_instance(
     callee: &str,
     texts: &[Option<String>],
@@ -1670,18 +1670,25 @@ pub(crate) fn primitive_trait_instance(
         return None;
     }
     if ty != receiver {
-        let result = instance.text.lines().find_map(|line| {
-            line.strip_prefix("fn ")?
-                .rsplit_once(") -> ")?
-                .1
-                .strip_suffix(" {")
-        })?;
-        if ty != "_"
-            || dest != receiver
-            || result != receiver
-            || !super::core::standard_self_result(path, &method)
-        {
+        if ty != "_" {
             return None;
+        }
+        let slots = super::core::standard_self_slots(path, &method)?;
+        let head = instance
+            .text
+            .lines()
+            .find_map(|line| line.strip_prefix("fn "))?;
+        let (parameters, result) = head.rsplit_once(") -> ")?;
+        if slots.returns_self && (dest != receiver || result.strip_suffix(" {")? != receiver) {
+            return None;
+        }
+        let parameters = split_top(parameters.split_once('(')?.1, ',');
+        for (index, prefix) in &slots.inputs {
+            let expected = format!("{prefix}{receiver}");
+            let (_, actual) = parameters.get(*index)?.split_once(": ")?;
+            if texts.get(*index)?.as_deref() != Some(expected.as_str()) || actual != expected {
+                return None;
+            }
         }
     }
     Some((link, instance))
@@ -2185,6 +2192,26 @@ mod captured_library_tests {
             .lines()
             .any(|line| line.starts_with("fn ") && line.ends_with(") -> u64 {")));
         assert!(pick(query, "u32").is_none());
+        let compared = primitive_trait_instance(
+            "<u8 as std::cmp::Ord>::cmp",
+            &[Some("&u8".into()), Some("&u8".into())],
+            "std::cmp::Ordering",
+            std::slice::from_ref(&layout),
+        );
+        let (_, compared) =
+            compared.expect("a concrete receiver witnesses the macro's implementor");
+        assert!(compared
+            .text
+            .lines()
+            .any(|line| line.starts_with("fn ") && line.contains(": &u8")));
+        assert!(primitive_trait_instance(
+            "<u64 as std::cmp::Ord>::cmp",
+            &[Some("&u8".into()), Some("&u8".into())],
+            "std::cmp::Ordering",
+            std::slice::from_ref(&layout),
+        )
+        .is_none());
+
         for name in [
             "<u64 as local::default::Default>::default",
             "<u64 as core::foreign::Default>::default",

@@ -5357,20 +5357,7 @@ fn compiler_method(
     let inputs = signature
         .inputs
         .iter()
-        .map(|p| match p {
-            syn::FnArg::Receiver(receiver) => match &receiver.kind {
-                syn::ReceiverKind::Value => "Self".into(),
-                syn::ReceiverKind::Reference(_, _, mutable) => if mutable.is_some() {
-                    "&mut Self"
-                } else {
-                    "&Self"
-                }
-                .into(),
-                syn::ReceiverKind::Typed(_, ty) => ty.to_token_stream().to_string(),
-                _ => String::new(),
-            },
-            syn::FnArg::Typed(p) => p.ty.to_token_stream().to_string(),
-        })
+        .map(crate::mir::identity::signature_input)
         .collect::<Vec<_>>();
     let result = match signature.output {
         syn::ReturnType::Default => "()".into(),
@@ -5860,6 +5847,7 @@ fn mir_lift(
         compiler_definitions.insert(
             name,
             lower::CompilerDefinition {
+                sysroot_unshadowed: resolver.sysroot_unshadowed(at.0),
                 body,
                 types,
                 source_sigs: &source_sigs[at.0],
@@ -6024,6 +6012,7 @@ fn mir_lift(
         compiler_scope: frame(r),
         compiler_definitions: &compiler_definitions,
         compiler_bindings: &compiler_bindings,
+        sysroot_unshadowed: resolver.sysroot_unshadowed(r.pkg),
         consumer_dispatch: Some(&dispatchers[&(r.pkg, ctx.file(r).target)]),
         dictionary_frames: &dictionary_frames,
         closure_scopes: &closure_scopes,
