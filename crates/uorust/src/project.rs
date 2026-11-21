@@ -5497,6 +5497,18 @@ fn mir_lift(
             .unwrap_or(&scopes[&(r.pkg, ctx.file(r).target)])
     };
     let definition_keys = embedding_keys(ctx);
+    let definition_key = |r: FnRef| {
+        let mut key = definition_keys.get(&ctx.path(r))?.clone();
+        if let Some((file, _, _)) = &mut key.impl_at {
+            file.clone_from(&ctx.file(r).rel);
+        }
+        Some(key)
+    };
+    let alternate_for = |r: FnRef, body: &crate::mir::ir::IrBody| {
+        dumps
+            .alternate(ctx.crate_ident(r), body)
+            .or_else(|| dumps.definition_alternate(&definition_key(r)?, body))
+    };
     let body_of = |r: FnRef| {
         let krate = ctx.crate_ident(r);
         let path = ctx.path(r);
@@ -5506,13 +5518,7 @@ fn mir_lift(
             .crates
             .get(&krate)
             .and_then(|c| c.get(local))
-            .or_else(|| {
-                let mut key = definition_keys.get(&path)?.clone();
-                if let Some((file, _, _)) = &mut key.impl_at {
-                    file.clone_from(&ctx.file(r).rel);
-                }
-                dumps.definitions.get(&key)
-            })
+            .or_else(|| dumps.definitions.get(&definition_key(r)?))
     };
     // Intern inferred source frames: equal constraints share one immutable type
     // environment instead of cloning the complete workspace for every body.
@@ -6061,9 +6067,7 @@ fn mir_lift(
         let cx = context(*r);
         let primary = translate(*r, name, body, &cx);
         let result = primary.or_else(|reason| {
-            if let Some((alternate, primary_digest, runtime_digest)) =
-                dumps.alternate(ctx.crate_ident(*r), body)
-            {
+            if let Some((alternate, primary_digest, runtime_digest)) = alternate_for(*r, body) {
                 if let Ok(recovered) = translate(*r, name, alternate, &cx) {
                     recoveries.insert(
                         *r,
@@ -6093,7 +6097,7 @@ fn mir_lift(
     }
     // A successful local lowering can still leave a transitive call residue.
     // Compare compiler-provided dependency graphs before propagating ABIs.
-    if !dumps.residual_bodies.is_empty() {
+    if dumps.has_alternates() {
         let native = translations.keys().map(String::as_str).collect();
         let mut graph: BTreeMap<_, Vec<Vec<_>>> = done
             .iter()
@@ -6111,7 +6115,7 @@ fn mir_lift(
             if closed.contains_key(name.as_str()) || recoveries.contains_key(r) {
                 continue;
             }
-            let Some(pair) = dumps.alternate(ctx.crate_ident(*r), body) else {
+            let Some(pair) = alternate_for(*r, body) else {
                 continue;
             };
             let Ok(other) = translate(*r, name, &pair.0, &context(*r)) else {
@@ -6337,7 +6341,7 @@ fn mir_lift(
     }
     // Only the verifier can reject a model. A different compiler representation
     // of that function must re-enter admission under its own dependency binding.
-    if !dumps.residual_bodies.is_empty() {
+    if dumps.has_alternates() {
         let mut changed = false;
         for (r, name, body) in &todo {
             let Some(primary) = done.get(name) else {
@@ -6353,8 +6357,7 @@ fn mir_lift(
             let Decision::Refused(reason) = &verdict.status else {
                 continue;
             };
-            let Some((alternate, before, after)) = dumps.alternate(ctx.crate_ident(*r), body)
-            else {
+            let Some((alternate, before, after)) = alternate_for(*r, body) else {
                 continue;
             };
             let mut cx = context(*r);

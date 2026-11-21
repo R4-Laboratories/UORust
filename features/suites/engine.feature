@@ -902,3 +902,10 @@ Feature: engine
     When its primary body leaves a lowering residue
     Then the paired body can enter the ordinary SDK trial for its caller
     But a different owner or capture layout cannot discharge the residue
+
+  @UE-129 @build
+  Scenario: Compiler-paired implementations retain distinct trait identities
+    Given two traits with the same method on the same receiver
+    When each primary method has a lowering residue and rustc supplies an equivalent runtime body
+    Then each registered implementation may use its own source-bound compiler pair
+    But a missing or ambiguous definition cannot borrow another method's pair

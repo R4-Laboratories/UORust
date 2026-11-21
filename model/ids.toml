@@ -825,3 +825,9 @@ id = "UE-128"
 level = "build"
 suite = "engine"
 statement = "A refused compiler closure can use its paired runtime body when its owner, argument types and complete capture layout match, preserving ordinary successful closures and the SDK proof of the caller"
+
+[[id]]
+id = "UE-129"
+level = "build"
+suite = "engine"
+statement = "A uniquely catalogued implementation may recover its own compiler-paired body across otherwise ambiguous method paths, subject to exact source, target, body identity and the ordinary SDK proof"

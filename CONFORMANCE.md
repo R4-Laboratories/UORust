@@ -149,6 +149,7 @@ model does not sanction.
 | `UE-126` | `build` | An exact SDK refusal of a native model can select a paired compiler representation with the same native interface for a separately bound SDK decision |
 | `UE-127` | `build` | A qualified standard trait call on a primitive receiver may import its unique concrete implementation from the target-matched compiler library, retaining trait ownership, type bindings and the normal proof boundary |
 | `UE-128` | `build` | A refused compiler closure can use its paired runtime body when its owner, argument types and complete capture layout match, preserving ordinary successful closures and the SDK proof of the caller |
+| `UE-129` | `build` | A uniquely catalogued implementation may recover its own compiler-paired body across otherwise ambiguous method paths, subject to exact source, target, body identity and the ordinary SDK proof |
 
 ## factory
 

@@ -12890,3 +12890,76 @@ pub fn evaluate(mut n:u8, input:Option<bool>, expected:bool)->bool {
     assert!(proof.proved > 0 && proof.refused == 0, "{proof:?}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn source_identified_implementations_keep_separate_compiler_pairs_ue_129() {
+    let dir = scratch("paired-trait-implementations", &[
+        ("Cargo.toml", "[package]\nname=\"pair_slots\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
+        ("src/lib.rs", "pub struct Mark;\npub trait First { fn apply(x:u32)->u32; }\npub trait Second { fn apply(x:u32)->u32; }\nextern \"C\" { fn external(x:u32)->u32; }\nimpl First for Mark { fn apply(x:u32)->u32 { if std::mem::size_of::<u32>()==0 {unsafe{external(x)}} else {x} } }\nimpl Second for Mark { fn apply(x:u32)->u32 { if std::mem::size_of::<u32>()==0 {unsafe{external(x)}} else {0} } }\n"),
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n[env]\nRUSTC_BOOTSTRAP=\"1\"\n"),
+    ]);
+    let dump = dumped(&dir, "source-identified-pair");
+    assert!(dump.with_extension("compiler-definitions.toml").is_file());
+    let mut opts = options("pair_slots");
+    opts.mir = Some(mir_options(
+        dump.clone(),
+        Default::default(),
+        uorust::mir::Trial::All,
+    ));
+    let project = || uorust::project_workspace(&dir, &opts).unwrap();
+    let files = project();
+    let candidates = text(&files, uorust::mir::CANDIDATES)
+        .parse::<toml::Table>()
+        .unwrap();
+    let mut pairs = BTreeMap::new();
+    for row in candidates
+        .get("candidate")
+        .and_then(|r| r.as_array())
+        .into_iter()
+        .flatten()
+    {
+        let path = row["function"].as_str().unwrap();
+        if path.contains("<Mark as ") && path.ends_with("::apply") {
+            pairs.insert(
+                path.to_owned(),
+                (
+                    row["primary_mir_sha256"].as_str().unwrap().to_owned(),
+                    row["runtime_mir_sha256"].as_str().unwrap().to_owned(),
+                ),
+            );
+        }
+    }
+    assert_eq!(
+        pairs.len(),
+        2,
+        "each registered implementation needs its own compiler pair"
+    );
+    let first = &pairs["pair_slots::<Mark as First>::apply"];
+    let second = &pairs["pair_slots::<Mark as Second>::apply"];
+    assert_ne!(first.0, second.0);
+    assert_ne!(first.1, second.1);
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("pair_slots"),
+        &dump,
+        &dir.join("verdicts.toml"),
+        &dir.join("trial"),
+        4,
+    )
+    .unwrap();
+    assert_eq!((proof.proved, proof.refused), (2, 0), "{proof:?}");
+    let index = dump.join("lib-pair_slots/residue-mir/pairs.json");
+    let mut mapping: BTreeMap<String, String> =
+        serde_json::from_slice(&std::fs::read(&index).unwrap()).unwrap();
+    assert!(mapping.remove(&first.0).is_some());
+    std::fs::write(&index, serde_json::to_vec(&mapping).unwrap()).unwrap();
+    let partial = project();
+    let lifted = frontier_rows(&partial, "lifted");
+    assert!(lifted
+        .iter()
+        .any(|r| r["function"].as_str() == Some("pair_slots::<Mark as Second>::apply")));
+    assert!(!lifted
+        .iter()
+        .any(|r| r["function"].as_str() == Some("pair_slots::<Mark as First>::apply")));
+    std::fs::remove_dir_all(dir).unwrap();
+}

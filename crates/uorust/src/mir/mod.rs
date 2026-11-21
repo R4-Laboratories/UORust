@@ -394,6 +394,8 @@ fn record_layouts(root: &Path, out: &Path, active: &str) -> Result<(), UorustErr
     std::fs::write(&path, text).map_err(|e| io(&path, e))
 }
 
+type CompilerPair = std::sync::Arc<(IrBody, String, String)>;
+
 /// The dumped bodies of a workspace, by crate identifier, each keyed by its
 /// path with the impl it sits in named by its type: `ast::Path::ident`.
 #[derive(Clone, Debug, Default)]
@@ -404,7 +406,9 @@ pub(crate) struct Dumps {
     /// Compiler source identities preserve overloaded implementation bodies.
     /// Repeated source identities are removed rather than guessed.
     pub(crate) definitions: BTreeMap<crate::embedding::Key, IrBody>,
-    pub(crate) residual_bodies: BTreeMap<(String, String), (IrBody, String, String)>,
+    residual_bodies: BTreeMap<(String, String), CompilerPair>,
+    /// The compiler span and catalogue retain individual implementations even when a type path collides.
+    residual_definitions: BTreeMap<crate::embedding::Key, CompilerPair>,
     /// Same-invocation alternatives owned by a unique compiler closure environment.
     pub(crate) residual_closures: BTreeMap<String, IrBody>,
     pub(crate) free_body_hashes: BTreeMap<(String, String), String>,
@@ -429,7 +433,24 @@ impl Dumps {
         if !std::ptr::eq(original, body) {
             return None;
         }
-        self.residual_bodies.get(&(krate, body.path.clone()))
+        self.residual_bodies
+            .get(&(krate, body.path.clone()))
+            .map(AsRef::as_ref)
+    }
+
+    pub(crate) fn definition_alternate(
+        &self,
+        key: &crate::embedding::Key,
+        body: &IrBody,
+    ) -> Option<&(IrBody, String, String)> {
+        let pair = self.residual_definitions.get(key)?;
+        let authority = self.compiler_identities.get(key)?;
+        (std::ptr::eq(self.definitions.get(key)?, body) && authority.body_sha256 == pair.1)
+            .then_some(pair.as_ref())
+    }
+
+    pub(crate) fn has_alternates(&self) -> bool {
+        !self.residual_bodies.is_empty() || !self.residual_definitions.is_empty()
     }
 
     pub(crate) fn source_width(&self) -> Option<u32> {
@@ -584,7 +605,16 @@ pub(crate) fn load(root: &Path, dir: &Path) -> Result<Dumps, UorustError> {
                 if let Some(path) = &resolved {
                     body.path.clone_from(path);
                 }
+                let pair = alternative.map(|mut runtime| {
+                    runtime.path.clone_from(&body.path);
+                    let primary = crate::project::sha(text.as_bytes());
+                    let digest = pairs[&primary].clone();
+                    std::sync::Arc::new((runtime, primary, digest))
+                });
                 if let Some(key) = definition_key.filter(|key| key.impl_at.is_some()) {
+                    if let Some(pair) = &pair {
+                        dumps.residual_definitions.insert(key.clone(), pair.clone());
+                    }
                     if dumps
                         .definitions
                         .insert(key.clone(), body.clone())
@@ -596,13 +626,10 @@ pub(crate) fn load(root: &Path, dir: &Path) -> Result<Dumps, UorustError> {
                 let Some(path) = resolved else {
                     continue;
                 };
-                if let Some(mut alternate) = alternative {
-                    alternate.path.clone_from(&path);
-                    let primary = crate::project::sha(text.as_bytes());
-                    let runtime = pairs[&primary].clone();
+                if let Some(pair) = pair {
                     dumps
                         .residual_bodies
-                        .insert((krate.clone(), path.clone()), (alternate, primary, runtime));
+                        .insert((krate.clone(), path.clone()), pair);
                 }
                 if entry.insert(path.clone(), body).is_some() {
                     ambiguous.push((krate.clone(), path));
@@ -618,6 +645,7 @@ pub(crate) fn load(root: &Path, dir: &Path) -> Result<Dumps, UorustError> {
     }
     for key in ambiguous_definitions {
         dumps.definitions.remove(&key);
+        dumps.residual_definitions.remove(&key);
     }
     if !dir.with_extension("compiler-definitions.toml").is_file() {
         dumps.free_body_hashes.clear();
