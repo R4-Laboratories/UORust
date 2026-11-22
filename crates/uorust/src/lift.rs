@@ -12677,4 +12677,1177 @@ mod tests {
         assert_eq!(struct_value("P", &parts, &family), "(ctor P.mk 1 2)");
         assert_eq!(struct_value("P", &[], &family), "(ctor P.mk)");
     }
+
+    // Translator pins (TEST-02): one emitted fragment per arm, and the
+    // residue of each arm that can refuse.
+
+    /// The `use` items of a module: each name it brings in -> the path it
+    /// names.
+    fn use_paths(tree: &syn::UseTree, at: &str, out: &mut BTreeMap<String, String>) {
+        match tree {
+            syn::UseTree::Path(p) => use_paths(&p.tree, &format!("{at}{}::", p.ident), out),
+            syn::UseTree::Name(n) => {
+                out.insert(n.ident.to_string(), format!("{at}{}", n.ident));
+            }
+            syn::UseTree::Group(g) => {
+                for t in &g.items {
+                    use_paths(t, at, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A module path as the prefix of the types it declares: `metric` ->
+    /// `Metric`, so `MetricBand` is the `Band` of `metric`.
+    fn module_prefix(module: &str) -> String {
+        let mut chars = module.chars();
+        chars
+            .next()
+            .map(|c| c.to_uppercase().chain(chars).collect())
+            .unwrap_or_default()
+    }
+
+    /// One candidate per function of each (module path, source) pair, read
+    /// as the projection reads a crate's modules, and lifted together
+    /// through `lift_all`: each function's definition by its Rust key, or
+    /// its residue. A function name two modules declare is keyed by its
+    /// module (`0#metric::scale`), and each module reads it as its own,
+    /// else the one its `use` names, else as no function. A type
+    /// `<Module><Name>` is the `<Name>` its module, and a module that
+    /// imports it, reads.
+    fn lift_modules(
+        files: &[(&str, &str)],
+        types: &Types,
+    ) -> BTreeMap<String, Result<String, Residue>> {
+        let mut parsed: Vec<(&str, BTreeMap<String, String>, Vec<syn::ItemFn>)> = Vec::new();
+        for (module, src) in files {
+            let file = syn::parse_file(src).expect("parses");
+            let mut imports = BTreeMap::new();
+            let mut fns = Vec::new();
+            for item in file.items {
+                match item {
+                    syn::Item::Use(u) => use_paths(&u.tree, "", &mut imports),
+                    syn::Item::Fn(f) => fns.push(f),
+                    _ => {}
+                }
+            }
+            parsed.push((module, imports, fns));
+        }
+        let declares = |m: &str, n: &str| {
+            parsed
+                .iter()
+                .any(|(pm, _, fns)| *pm == m && fns.iter().any(|f| f.sig.ident == n))
+        };
+        let mut count: BTreeMap<String, usize> = BTreeMap::new();
+        for (_, _, fns) in &parsed {
+            for f in fns {
+                *count.entry(f.sig.ident.to_string()).or_default() += 1;
+            }
+        }
+        let shared: BTreeSet<String> = count
+            .into_iter()
+            .filter(|(_, n)| *n > 1)
+            .map(|(name, _)| name)
+            .collect();
+        let qualified = |m: &str, n: &str| format!("0#{m}::{n}");
+        // The module a `crate::` path names, and the item it names there.
+        let imported = |path: &str| {
+            path.strip_prefix("crate::")
+                .and_then(|p| p.rsplit_once("::"))
+                .map(|(m, item)| (m.to_string(), item.to_string()))
+        };
+        let lex: BTreeSet<&String> = types
+            .enums
+            .keys()
+            .chain(types.structs.keys())
+            .chain(types.datas.keys())
+            .collect();
+        let mut read = Vec::new();
+        for (m, imports, fns) in &parsed {
+            let mut aliases = BTreeMap::new();
+            let own = module_prefix(m);
+            for l in &lex {
+                if let Some(t) = l
+                    .strip_prefix(&own)
+                    .filter(|t| t.starts_with(char::is_uppercase))
+                {
+                    aliases.insert(t.to_string(), (*l).clone());
+                }
+            }
+            for (name, path) in imports {
+                if let Some((from, item)) = imported(path).filter(|(_, item)| item == name) {
+                    let l = format!("{}{item}", module_prefix(&from));
+                    if lex.contains(&l) {
+                        aliases.insert(name.clone(), l);
+                    }
+                }
+            }
+            let homonyms: BTreeMap<String, Option<String>> = shared
+                .iter()
+                .map(|n| {
+                    let meant = if declares(m, n) {
+                        Some(qualified(m, n))
+                    } else {
+                        imports
+                            .get(n)
+                            .and_then(|p| imported(p))
+                            .filter(|(from, item)| item == n && declares(from, n))
+                            .map(|(from, _)| qualified(&from, n))
+                    };
+                    (n.clone(), meant)
+                })
+                .collect();
+            for f in fns {
+                let sig = crate::convert::signature(&f.sig);
+                let block = crate::convert::block(&f.block);
+                let mut scope = types.clone();
+                scope.aliases.extend(aliases.clone());
+                let n = sig.ident.clone();
+                let (rust, name, called) = if shared.contains(&n) {
+                    (qualified(m, &n), local_name(&format!("{m}_{n}")), n.clone())
+                } else {
+                    (n.clone(), local_name(&n), n.clone())
+                };
+                read.push((
+                    rust,
+                    name,
+                    called,
+                    scope.signature(&sig, None),
+                    block,
+                    imports.clone(),
+                    aliases.clone(),
+                    homonyms.clone(),
+                ));
+            }
+        }
+        let mut out = BTreeMap::new();
+        let mut candidates = Vec::new();
+        for (rust, name, called, signature, block, imports, aliases, homonyms) in &read {
+            match signature {
+                Ok((params, result)) => candidates.push(Candidate {
+                    rust: rust.clone(),
+                    name: name.clone(),
+                    params: params.clone(),
+                    result: result.clone(),
+                    block,
+                    imports: imports.clone(),
+                    aliases: aliases.clone(),
+                    homonyms: homonyms.clone(),
+                    called: called.clone(),
+                    formatter: None,
+                }),
+                Err(r) => {
+                    out.insert(rust.clone(), Err(r.clone()));
+                }
+            }
+        }
+        let lifted = lift_all(&candidates, types, &pointer_widths(&[]), &BTreeSet::new());
+        for c in &candidates {
+            let got = match lifted.failed.get(&c.rust) {
+                Some(r) => Err(r.clone()),
+                None => Ok(lifted
+                    .decls
+                    .iter()
+                    .filter(|d| d.name() == c.name)
+                    .map(crate::lex::render_decl)
+                    .collect::<Vec<_>>()
+                    .join("\n")),
+            };
+            out.insert(c.rust.clone(), got);
+        }
+        out
+    }
+
+    /// A `Display` impl's `fmt` over `owner`, lifted as the projection
+    /// lifts one: the function from the value to the text it writes into
+    /// its formatter `f`.
+    fn lift_display(owner: &str, body: &str, types: &Types) -> Result<String, Residue> {
+        let src =
+            format!("fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {{ {body} }}");
+        let f: syn::ItemFn = syn::parse_str(&src).expect("parses");
+        let block = crate::convert::block(&f.block);
+        let c = Candidate {
+            rust: format!("{owner}::fmt"),
+            name: local_name(&format!("{owner}_fmt")),
+            params: vec![(
+                "self".to_string(),
+                local_name("self"),
+                Ty::Named(owner.to_string()),
+            )],
+            result: Ty::Str,
+            block: &block,
+            imports: BTreeMap::new(),
+            aliases: BTreeMap::new(),
+            homonyms: BTreeMap::new(),
+            called: format!("{owner}::fmt"),
+            formatter: Some("f".to_string()),
+        };
+        let out = lift_all(&[c], types, &pointer_widths(&[]), &BTreeSet::new());
+        match out.failed.into_values().next() {
+            Some(r) => Err(r),
+            None => Ok(out
+                .decls
+                .iter()
+                .map(crate::lex::render_decl)
+                .collect::<Vec<_>>()
+                .join("\n")),
+        }
+    }
+
+    /// A function that lifts with the plain types, as its definitions.
+    fn lifted(src: &str) -> String {
+        lift(src, &plain()).unwrap_or_else(|r| panic!("{src}: {r:?}"))
+    }
+
+    // Text methods (`text_method`).
+
+    #[test]
+    fn text_lengths_lift_to_the_prelude_and_the_length_primitive() {
+        let out = lifted("fn f(s: &str) -> usize { s.len() }");
+        assert!(out.contains("body: (Prelude::textLength s)"), "{out}");
+        let out = lifted("fn f(s: &str) -> usize { s.chars().count() }");
+        assert!(out.contains("body: (prim length s : Nat)"), "{out}");
+    }
+
+    #[test]
+    fn text_trims_lift_to_the_side_they_trim() {
+        let out = lifted("fn f(s: &str) -> String { s.trim().to_string() }");
+        assert!(out.contains("body: (Prelude::textTrim s)"), "{out}");
+        let out = lifted("fn f(s: &str) -> String { s.trim_start().to_string() }");
+        assert!(out.contains("body: (Prelude::textTrimStart s)"), "{out}");
+        let out = lifted("fn f(s: &str) -> String { s.trim_end().to_string() }");
+        assert!(out.contains("body: (Prelude::textTrimEnd s)"), "{out}");
+    }
+
+    #[test]
+    fn text_prefix_and_suffix_tests_take_only_text_patterns() {
+        let out = lifted("fn f(s: &str) -> bool { s.starts_with(\"ab\") }");
+        assert!(out.contains("(Prelude::textStartsWith s \"ab\")"), "{out}");
+        // A character pattern is the text of that one character.
+        let out = lifted("fn f(s: &str) -> bool { s.ends_with('z') }");
+        assert!(out.contains("(Prelude::textEndsWith s \"z\")"), "{out}");
+        assert_eq!(
+            lift("fn f(s: &str) -> bool { s.starts_with(3) }", &plain()),
+            Err(Residue::Form(
+                "a .starts_with pattern that is not text".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn text_replace_lifts_to_the_prelude() {
+        let out = lifted("fn f(s: &str) -> String { s.replace(\"a\", \"b\") }");
+        assert!(
+            out.contains("(Prelude::textReplace s \"a\" \"b\")"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn text_lines_words_and_chars_lift_to_lists_of_text() {
+        let out =
+            lifted("fn f(s: &str) -> Vec<String> { s.lines().map(|l| l.to_string()).collect() }");
+        assert!(out.contains("(fMap1 (Prelude::textLines s))"), "{out}");
+        let out = lifted(
+            "fn f(s: &str) -> Vec<String> { s.split_whitespace().map(|l| l.to_string()).collect() }",
+        );
+        assert!(out.contains("(fMap1 (Prelude::textWords s))"), "{out}");
+        // A character is the text of that one character.
+        let out = lifted("fn f(s: &str) -> Vec<char> { s.chars().collect() }");
+        assert!(out.contains("result: (List String),"), "{out}");
+        assert!(out.contains("body: (Prelude::textChars s)"), "{out}");
+    }
+
+    #[test]
+    fn text_repeat_takes_the_count_first() {
+        let out = lifted("fn f(s: &str) -> String { s.repeat(3) }");
+        assert!(out.contains("(Prelude::textRepeat 3 s)"), "{out}");
+    }
+
+    #[test]
+    fn text_ascii_case_lifts_to_the_ascii_maps() {
+        let out = lifted("fn f(s: &str) -> String { s.to_ascii_uppercase() }");
+        assert!(out.contains("(Prelude::textAsciiUpper s)"), "{out}");
+        let out = lifted("fn f(s: &str) -> bool { s.eq_ignore_ascii_case(\"ok\") }");
+        assert!(
+            out.contains(
+                "(prim equal (Prelude::textAsciiLower s) (Prelude::textAsciiLower \"ok\") : Bool)"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn text_ascii_classes_lift_on_characters_and_strings() {
+        let out = lifted("fn f(c: char) -> bool { c.is_ascii_digit() }");
+        assert!(out.contains("(Prelude::textIsAsciiDigit c)"), "{out}");
+        let out = lifted("fn f(c: char) -> bool { c.is_ascii_hexdigit() }");
+        assert!(out.contains("(Prelude::textIsAsciiHexdigit c)"), "{out}");
+        let out = lifted("fn f(s: &str) -> bool { s.is_ascii() }");
+        assert!(out.contains("(Prelude::textIsAscii s)"), "{out}");
+    }
+
+    #[test]
+    fn text_parse_bounds_a_natural_and_refuses_another_type() {
+        let out = lifted("fn f(s: &str) -> Option<u8> { s.parse::<u8>().ok() }");
+        assert!(
+            out.contains("(match (Prelude::textParseNat s 255)"),
+            "{out}"
+        );
+        assert_eq!(
+            lift(
+                "fn f(s: &str) -> Option<i64> { s.parse::<i64>().ok() }",
+                &plain()
+            ),
+            Err(Residue::Form(
+                "parse into a type outside the lift".to_string()
+            ))
+        );
+    }
+
+    // Integer arms (`method_typed`, `method_nat_*`, `method_int_*`).
+
+    #[test]
+    fn nat_checked_sub_and_rem_are_none_where_they_fail() {
+        let out = lifted("fn f(a: u32, b: u32) -> Option<u32> { a.checked_sub(b) }");
+        assert!(out.contains("(if (b <=? a) then (ctor Option.some [Nat] (prim subtract a b : Nat)) else (ctor Option.none [Nat]))"), "{out}");
+        let out = lifted("fn f(a: u32, b: u32) -> Option<u32> { a.checked_rem(b) }");
+        assert!(out.contains("(if (b =? 0) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (prim remainder a b 0 : Nat)))"), "{out}");
+    }
+
+    #[test]
+    fn nat_checked_mul_is_bounded_by_its_width() {
+        let out = lifted("fn f(a: u16, b: u16) -> Option<u16> { a.checked_mul(b) }");
+        assert!(
+            out.contains("(if ((prim multiply a b : Nat) <? 65536)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn nat_wrapping_forms_keep_the_low_bits() {
+        let out = lifted("fn f(a: u8, b: u8) -> u8 { a.wrapping_sub(b) }");
+        assert!(
+            out.contains("(prim remainder (prim subtract (a + 256) b : Nat) 256 0 : Nat)"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: u8, b: u8) -> u8 { a.wrapping_mul(b) }");
+        assert!(
+            out.contains("(prim remainder (prim multiply a b : Nat) 256 0 : Nat)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn nat_saturating_forms_stop_at_the_bounds() {
+        let out = lifted("fn f(a: u8, b: u8) -> u8 { a.saturating_add(b) }");
+        assert!(
+            out.contains("(if ((a + b) <? 256) then (a + b) else 255)"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: u8, b: u8) -> u8 { a.saturating_mul(b) }");
+        assert!(
+            out.contains("then (prim multiply a b : Nat) else 255)"),
+            "{out}"
+        );
+        // Below zero, the truncated difference of naturals is zero.
+        let out = lifted("fn f(a: u32, b: u32) -> u32 { a.saturating_sub(b) }");
+        assert!(out.contains("body: (prim subtract a b : Nat)"), "{out}");
+    }
+
+    #[test]
+    fn nat_abs_diff_and_midpoint_stay_in_range() {
+        let out = lifted("fn f(a: u32, b: u32) -> u32 { a.abs_diff(b) }");
+        assert!(
+            out.contains(
+                "(if (a <=? b) then (prim subtract b a : Nat) else (prim subtract a b : Nat))"
+            ),
+            "{out}"
+        );
+        let out = lifted("fn f(a: u32, b: u32) -> u32 { a.midpoint(b) }");
+        assert!(out.contains("(prim quotient (a + b) 2 0 : Nat)"), "{out}");
+    }
+
+    #[test]
+    fn nat_min_and_max_are_one_test() {
+        let out = lifted("fn f(a: u32, b: u32) -> u32 { a.min(b) }");
+        assert!(out.contains("(if (a <=? b) then a else b)"), "{out}");
+        let out = lifted("fn f(a: u32, b: u32) -> u32 { a.max(b) }");
+        assert!(out.contains("(if (a <=? b) then b else a)"), "{out}");
+    }
+
+    #[test]
+    fn int_checked_forms_and_max_are_the_signed_primitives() {
+        let out = lifted("fn f(a: i64, b: i64) -> Option<i64> { a.checked_add(b) }");
+        assert!(
+            out.contains("(prim checked_add a b : (Option Int64))"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: i64, b: i64) -> Option<i64> { a.checked_div(b) }");
+        assert!(
+            out.contains("(prim checked_quotient a b : (Option Int64))"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: i64) -> Option<i64> { a.checked_neg() }");
+        assert!(
+            out.contains("(prim checked_negate a : (Option Int64))"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: i64, b: i64) -> i64 { a.max(b) }");
+        assert!(
+            out.contains("(if (prim less_than b a : Bool) then a else b)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn wide_integer_checked_forms_are_bounded_by_the_type() {
+        let out = lifted("fn f(a: i128, b: i128) -> Option<i128> { a.checked_add(b) }");
+        assert!(
+            out.contains("(let wide1 : Int := (prim subtract a (prim negate b : Int) : Int);"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "(prim less_than (170141183460469231731687303715884105727 : Int) wide1 : Bool)"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_narrow_signed_checked_form_is_width_residue() {
+        assert_eq!(
+            lift(
+                "fn f(a: i32, b: i32) -> Option<i32> { a.checked_add(b) }",
+                &plain()
+            ),
+            Err(Residue::Width(".checked_add on i32".to_string()))
+        );
+    }
+
+    #[test]
+    fn integer_methods_outside_the_lift_are_residue() {
+        for (src, method) in [
+            ("fn f(a: u32) -> u32 { a.pow(2) }", "pow"),
+            (
+                "fn f(a: u32) -> Option<u32> { a.checked_pow(2) }",
+                "checked_pow",
+            ),
+            ("fn f(a: i64) -> i64 { a.abs() }", "abs"),
+            ("fn f(a: i64) -> i64 { a.signum() }", "signum"),
+            (
+                "fn f(a: i64, b: i64) -> i64 { a.rem_euclid(b) }",
+                "rem_euclid",
+            ),
+            ("fn f(a: u32) -> u32 { a.count_ones() }", "count_ones"),
+        ] {
+            assert_eq!(
+                lift(src, &plain()),
+                Err(Residue::Form(format!("method call .{method}"))),
+                "{src}"
+            );
+        }
+    }
+
+    // Option and Result (`wrapped_method`).
+
+    #[test]
+    fn option_map_and_map_or_read_the_value_it_holds() {
+        let out = lifted("fn f(o: Option<u32>) -> Option<u32> { o.map(|x| x / 2) }");
+        assert!(
+            out.contains("| Option.some x => (ctor Option.some [Nat] (prim quotient x 2 0 : Nat))"),
+            "{out}"
+        );
+        let out = lifted("fn f(o: Option<u32>) -> u32 { o.map_or(0, |x| x / 2) }");
+        assert!(
+            out.contains(
+                "(match o | Option.none => 0 | Option.some x => (prim quotient x 2 0 : Nat))"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn result_map_err_rebuilds_the_error() {
+        let out =
+            lifted("fn f(r: Result<u32, String>) -> Result<u32, usize> { r.map_err(|e| e.len()) }");
+        assert!(
+            out.contains("| Result.ok value1 => (ctor Result.ok [Nat, Nat] value1)"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "| Result.error e => (ctor Result.error [Nat, Nat] (Prelude::textLength e))"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn option_and_then_and_filter_test_the_value_at_some() {
+        let out =
+            lifted("fn f(o: Option<u32>) -> Option<u32> { o.and_then(|x| x.checked_sub(1)) }");
+        assert!(
+            out.contains("| Option.some x => (if (1 <=? x) then (ctor Option.some [Nat] (prim subtract x 1 : Nat))"),
+            "{out}"
+        );
+        let out = lifted("fn f(o: Option<u32>) -> Option<u32> { o.filter(|x| *x > 2) }");
+        assert!(
+            out.contains(
+                "(if (2 <? x) then (ctor Option.some [Nat] x) else (ctor Option.none [Nat]))"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn option_ok_or_and_result_err_swap_the_wrapper() {
+        let out =
+            lifted("fn f(o: Option<u32>) -> Result<u32, String> { o.ok_or(\"none\".to_string()) }");
+        assert!(
+            out.contains("| Option.none => (ctor Result.error [Nat, String] \"none\")"),
+            "{out}"
+        );
+        let out = lifted("fn f(r: Result<u32, String>) -> Option<String> { r.err() }");
+        assert!(
+            out.contains("| Result.error error1 => (ctor Option.some [String] error1)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn unwrap_or_and_its_closure_are_the_default_at_none() {
+        let at_none = "(match o | Option.none => 7 | Option.some value1 => value1)";
+        let out = lifted("fn f(o: Option<u32>) -> u32 { o.unwrap_or(7) }");
+        assert!(out.contains(at_none), "{out}");
+        let out = lifted("fn f(o: Option<u32>) -> u32 { o.unwrap_or_else(|| 7) }");
+        assert!(out.contains(at_none), "{out}");
+        let out = lifted("fn f(r: Result<u32, String>) -> u32 { r.unwrap_or(7) }");
+        assert!(
+            out.contains("(match r | Result.ok value1 => value1 | Result.error error1 => 7)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn option_or_and_is_some_and_match_on_the_value() {
+        let out = lifted("fn f(o: Option<u32>, p: Option<u32>) -> Option<u32> { o.or(p) }");
+        assert!(out.contains("(match o | Option.none => p |"), "{out}");
+        let out = lifted("fn f(o: Option<u32>) -> bool { o.is_some_and(|x| x > 2) }");
+        assert!(
+            out.contains("(match o | Option.none => false | Option.some x => (2 <? x))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_wrapped_method_outside_the_lift_is_residue() {
+        assert_eq!(
+            lift(
+                "fn f(o: Option<u32>) -> Option<u32> { o.xor(None) }",
+                &plain()
+            ),
+            Err(Residue::Form("method call .xor".to_string()))
+        );
+        // A closure whose result names no type of its own.
+        assert_eq!(
+            lift(
+                "fn f(r: Result<u32, String>) -> Result<u32, String> { r.and_then(|x| if x > 2 { Ok(x) } else { Err(\"small\".to_string()) }) }",
+                &plain()
+            ),
+            Err(Residue::Form("result of an unknown type".to_string()))
+        );
+    }
+
+    // List combinators (`combinator`, `comb_*`).
+
+    #[test]
+    fn list_map_is_a_structural_helper() {
+        let out = lifted("fn f(xs: &[u32]) -> Vec<u32> { xs.iter().map(|x| x / 2).collect() }");
+        assert!(
+            out.contains("| List.cons x rest1 => (cons (prim quotient x 2 0 : Nat) (fMap1 rest1))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn list_filter_keeps_what_passes_and_count_is_its_length() {
+        let out = lifted(
+            "fn f(xs: &[u32]) -> Vec<u32> { xs.iter().filter(|x| **x > 2).copied().collect() }",
+        );
+        assert!(
+            out.contains("(if (2 <? x) then (cons x (fFilter1 rest1)) else (fFilter1 rest1))"),
+            "{out}"
+        );
+        let out = lifted("fn f(xs: &[u32]) -> usize { xs.iter().filter(|x| **x > 2).count() }");
+        assert!(out.contains("(prim length (fFilter1 xs) : Nat)"), "{out}");
+    }
+
+    #[test]
+    fn list_fold_threads_its_accumulator() {
+        let out =
+            lifted("fn f(xs: &[u32]) -> u32 { xs.iter().fold(0, |a, x| a.saturating_add(*x)) }");
+        assert!(out.contains("| List.nil => a"), "{out}");
+        assert!(out.contains("body: (fFold1 xs 0)"), "{out}");
+    }
+
+    #[test]
+    fn list_any_and_all_stop_at_the_first_answer() {
+        let out = lifted("fn f(xs: &[u32]) -> bool { xs.iter().any(|x| *x == 2) }");
+        assert!(
+            out.contains("(if (x =? 2) then true else (fAny1 rest1))"),
+            "{out}"
+        );
+        let out = lifted("fn f(xs: &[u32]) -> bool { xs.iter().all(|x| *x == 2) }");
+        assert!(
+            out.contains("(if (x =? 2) then (fAll1 rest1) else false)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn list_find_and_position_stop_at_the_first_match() {
+        let out =
+            lifted("fn f(xs: &[u32]) -> Option<u32> { xs.iter().find(|x| **x > 2).copied() }");
+        assert!(
+            out.contains("(if (2 <? x) then (ctor Option.some [Nat] x) else (fFind1 rest1))"),
+            "{out}"
+        );
+        // A position counts from zero.
+        let out = lifted("fn f(xs: &[u32]) -> Option<usize> { xs.iter().position(|x| *x == 2) }");
+        assert!(out.contains("(fPosition1 rest1 (index1 + 1))"), "{out}");
+        assert!(out.contains("body: (fPosition1 xs 0)"), "{out}");
+    }
+
+    #[test]
+    fn list_rev_appends_each_head_after_the_rest() {
+        let out = lifted("fn f(xs: &[u32]) -> Vec<u32> { xs.iter().rev().copied().collect() }");
+        assert!(
+            out.contains("(prim append (fRev1 rest1) (cons item1 (nil Nat)) : (List Nat))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn list_zip_pairs_items_to_the_shorter_end() {
+        let out = lifted(
+            "fn f(xs: &[u32], ys: &[u32]) -> Vec<(u32, u32)> { xs.iter().zip(ys.iter()).map(|(a, b)| (*a, *b)).collect() }",
+        );
+        assert!(
+            out.contains("| List.cons partner1 more1 => (cons (record TupleNatNat {item0 := item1, item1 := partner1}) (fZip1 rest1 more1))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn list_enumerate_pairs_each_item_with_its_index() {
+        let out = lifted(
+            "fn f(xs: &[u32]) -> Vec<(usize, u32)> { xs.iter().enumerate().map(|(i, x)| (i, *x)).collect() }",
+        );
+        assert!(
+            out.contains("(cons (record TupleNatNat {item0 := index1, item1 := item1}) (fEnumerate1 rest1 (index1 + 1)))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn list_skip_counts_down_its_count() {
+        let out = lifted("fn f(xs: &[u32]) -> Vec<u32> { xs.iter().skip(1).copied().collect() }");
+        assert!(
+            out.contains("(fSkip1 rest1 (prim subtract count1 1 : Nat))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn list_chain_nth_last_and_join_are_primitives() {
+        let out = lifted(
+            "fn f(xs: &[u32], ys: &[u32]) -> Vec<u32> { xs.iter().chain(ys.iter()).copied().collect() }",
+        );
+        assert!(
+            out.contains("body: (prim append xs ys : (List Nat))"),
+            "{out}"
+        );
+        let out = lifted("fn f(xs: &[u32]) -> Option<u32> { xs.iter().nth(2).copied() }");
+        assert!(
+            out.contains("body: (prim index xs 2 : (Option Nat))"),
+            "{out}"
+        );
+        let out = lifted("fn f(xs: &[u32]) -> Option<u32> { xs.iter().last().copied() }");
+        assert!(
+            out.contains(
+                "(prim index xs (prim subtract (prim length xs : Nat) 1 : Nat) : (Option Nat))"
+            ),
+            "{out}"
+        );
+        let out = lifted("fn f(xs: &[String]) -> String { xs.join(\",\") }");
+        assert!(out.contains("body: (prim join xs \",\" : String)"), "{out}");
+    }
+
+    #[test]
+    fn list_combinators_outside_the_lift_are_residue() {
+        for (src, method) in [
+            (
+                "fn f(xs: &[u32]) -> Option<u32> { xs.iter().max().copied() }",
+                "max",
+            ),
+            ("fn f(xs: &[u32]) -> u32 { xs.iter().product() }", "product"),
+            (
+                "fn f(xs: &[u32]) -> Vec<u32> { xs.iter().step_by(2).copied().collect() }",
+                "step_by",
+            ),
+        ] {
+            assert_eq!(
+                lift(src, &plain()),
+                Err(Residue::Form(format!("method call .{method}"))),
+                "{src}"
+            );
+        }
+    }
+
+    // Casts (`cast_value`).
+
+    #[test]
+    fn a_widening_cast_is_the_value_or_its_conversion_to_int() {
+        let out = lifted("fn f(a: u8) -> u32 { a as u32 }");
+        assert!(out.contains("result: Nat, body: a}"), "{out}");
+        // `usize` holds a byte on every declared target.
+        let out = lifted("fn f(a: u8) -> usize { a as usize }");
+        assert!(out.contains("result: Nat, body: a}"), "{out}");
+        let out = lifted("fn f(a: i32) -> i64 { a as i64 }");
+        assert!(out.contains("result: Int64, body: a}"), "{out}");
+        let out = lifted("fn f(a: i32) -> i128 { a as i128 }");
+        assert!(out.contains("body: (prim to_int a : Int)"), "{out}");
+    }
+
+    #[test]
+    fn a_narrowing_unsigned_cast_keeps_the_low_bits() {
+        let out = lifted("fn f(a: u32) -> u8 { a as u8 }");
+        assert!(
+            out.contains("body: (prim remainder a 256 0 : Nat)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_narrowing_or_sign_changing_cast_is_residue() {
+        for src in [
+            "fn f(a: i32) -> u32 { a as u32 }",
+            "fn f(a: i64) -> i32 { a as i32 }",
+            "fn f(a: u64) -> usize { a as usize }",
+            "fn f(a: char) -> u32 { a as u32 }",
+        ] {
+            assert_eq!(
+                lift(src, &plain()),
+                Err(Residue::Form("narrowing or sign-changing cast".to_string())),
+                "{src}"
+            );
+        }
+        assert_eq!(
+            lift("fn f(a: u32) -> i64 { a as i64 }", &plain()),
+            Err(Residue::Form(
+                "a cast from an unsigned to a signed integer, where LexLean binds no \
+                 conversion from Nat to Int64"
+                    .to_string()
+            ))
+        );
+    }
+
+    // Formatting (`format_macro`, `write_macro`) and comparison.
+
+    #[test]
+    fn format_joins_its_pieces_and_text_holes() {
+        let joined = "(prim join (prim append (cons \"<\" (nil String)) (cons a (cons \">\" (nil String))) : (List String)) \"\" : String)";
+        let out = lifted("fn f(a: &str) -> String { format!(\"<{}>\", a) }");
+        assert!(out.contains(joined), "{out}");
+        // A hole that names its argument reads as a positional one.
+        let out = lifted("fn f(a: &str) -> String { format!(\"<{a}>\") }");
+        assert!(out.contains(joined), "{out}");
+    }
+
+    #[test]
+    fn format_writes_numbers_and_booleans_as_text() {
+        let out = lifted("fn f(n: u32) -> String { format!(\"n={}\", n) }");
+        assert!(
+            out.contains("(cons \"n=\" (cons (Prelude::natDecimal n) (nil String)))"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: i64) -> String { format!(\"{}\", a) }");
+        assert!(out.contains("(prim format_decimal a : String)"), "{out}");
+        let out = lifted("fn f(b: bool) -> String { format!(\"{}\", b) }");
+        assert!(out.contains("(if b then \"true\" else \"false\")"), "{out}");
+    }
+
+    #[test]
+    fn write_into_the_formatter_is_the_text_it_writes() {
+        let tag = types_of("struct Tag { name: String, n: u32 }");
+        let out =
+            lift_display("Tag", "write!(f, \"{}#{}\", self.name, self.n)", &tag).expect("lifts");
+        assert!(out.contains("parameters: [selfValue : Tag]"), "{out}");
+        assert!(
+            out.contains(
+                "(cons \"#\" (cons (Prelude::natDecimal (project selfValue n)) (nil String)))"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_format_spec_or_another_write_target_is_residue() {
+        for src in [
+            "fn f(a: &str) -> String { format!(\"{:?}\", a) }",
+            "fn f(a: &str) -> String { format!(\"{:>4}\", a) }",
+        ] {
+            assert_eq!(
+                lift(src, &plain()),
+                Err(Residue::Form("format! hole".to_string())),
+                "{src}"
+            );
+        }
+        let tag = types_of("struct Tag { name: String, n: u32 }");
+        assert_eq!(
+            lift_display("Tag", "write!(f, \"{:?}\", self.name)", &tag),
+            Err(Residue::Form("format! hole".to_string()))
+        );
+        assert_eq!(
+            lift_display("Tag", "write!(out, \"{}\", self.name)", &tag),
+            Err(Residue::Form(
+                "write! into something other than the formatter".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn naturals_compare_by_the_nat_tests() {
+        let out = lifted("fn f(a: u32, b: u32) -> bool { a > b }");
+        assert!(out.contains("body: (b <? a)}"), "{out}");
+        let out = lifted("fn f(a: u32, b: u32) -> bool { a != b }");
+        assert!(out.contains("body: (not (a =? b))}"), "{out}");
+    }
+
+    #[test]
+    fn text_compares_by_its_scalars() {
+        let out = lifted("fn f(a: &str, b: &str) -> bool { a < b }");
+        assert!(out.contains("body: (prim less_than a b : Bool)"), "{out}");
+        let out = lifted("fn f(a: char, b: char) -> bool { a <= b }");
+        assert!(
+            out.contains("body: (not (prim less_than b a : Bool))"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: &str, b: &str) -> bool { a != b }");
+        assert!(out.contains("body: (not (prim equal a b : Bool))"), "{out}");
+    }
+
+    #[test]
+    fn signed_integers_compare_by_less_than() {
+        let out = lifted("fn f(a: i64, b: i64) -> bool { a >= b }");
+        assert!(
+            out.contains("body: (not (prim less_than a b : Bool))"),
+            "{out}"
+        );
+        // The mathematical `Int` has no `equal`: neither is below the other.
+        let out = lifted("fn f(a: i128, b: i128) -> bool { a == b }");
+        assert!(
+            out.contains("(not ((prim less_than a b : Bool) || (prim less_than b a : Bool)))"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn enums_and_booleans_compare_by_their_constructor() {
+        let color = types_of("enum Color { Red, Green }");
+        let out = lift("fn f(a: Color, b: Color) -> bool { a == b }", &color).expect("lifts");
+        assert!(out.contains("body: (equalColor a b)"), "{out}");
+        let out = lift("fn f(a: Color) -> bool { a != Color::Red }", &color).expect("lifts");
+        assert!(
+            out.contains("(not (equalColor a (ctor Color.Red)))"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: bool, b: bool) -> bool { a == b }");
+        assert!(out.contains("(if a then b else (not b))"), "{out}");
+    }
+
+    #[test]
+    fn options_compare_by_both_cases() {
+        let out = lifted("fn f(a: Option<u32>, b: Option<u32>) -> bool { a == b }");
+        assert!(
+            out.contains("(match b | Option.none => true | Option.some right1 => false)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("| Option.some right1 => (left1 =? right1)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn an_order_or_equality_the_lift_does_not_define_is_residue() {
+        let color = types_of("enum Color { Red, Green }");
+        assert_eq!(
+            lift("fn f(a: Color, b: Color) -> bool { a < b }", &color),
+            Err(Residue::Form("comparison < of Color".to_string()))
+        );
+        let p = types_of("struct P { x: u32, y: u32 }");
+        assert_eq!(
+            lift("fn f(a: P, b: P) -> bool { a == b }", &p),
+            Err(Residue::Form("comparison == of P".to_string()))
+        );
+    }
+
+    // Updates (`updated`).
+
+    #[test]
+    fn a_field_assignment_rebuilds_the_record() {
+        let p = types_of("struct P { x: u32, y: u32 }");
+        let out = lift("fn f(mut p: P) -> P { p.x = 3; p }", &p).expect("lifts");
+        assert!(
+            out.contains("(record P {x := 3, y := (project p y)})"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_push_into_a_field_appends_to_that_field() {
+        let log = types_of("struct Log { lines: Vec<String> }");
+        let out = lift(
+            "fn f(mut l: Log) -> Log { l.lines.push(\"x\".to_string()); l }",
+            &log,
+        )
+        .expect("lifts");
+        assert!(
+            out.contains("(record Log {lines := (prim append (project l lines) (cons \"x\" (nil String)) : (List String))})"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn an_enum_payload_update_is_its_constructor() {
+        let held = types_of(
+            "enum Shape { Circle(u32), Square(u32) } struct Holder { shape: Shape, n: u32 }",
+        );
+        let out = lift(
+            "fn f(mut h: Holder, r: u32) -> Holder { h.shape = Shape::Circle(r); h }",
+            &held,
+        )
+        .expect("lifts");
+        assert!(
+            out.contains("(record Holder {shape := (ctor Shape.Circle r), n := (project h n)})"),
+            "{out}"
+        );
+        let out = lift(
+            "fn f(s: Shape, r: u32) -> Shape { let mut t = s; t = Shape::Square(r); t }",
+            &held,
+        )
+        .expect("lifts");
+        assert!(
+            out.contains("(let t1 : Shape := (ctor Shape.Square r); t1)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn an_update_the_local_does_not_hold_is_residue() {
+        let p = types_of("struct P { x: u32, y: u32 }");
+        assert_eq!(
+            lift("fn f(mut p: P) -> P { p.z = 3; p }", &p),
+            Err(Residue::Form("a field update of P".to_string()))
+        );
+        assert_eq!(
+            lift("fn f(mut p: P) -> P { p.x = true; p }", &p),
+            Err(Residue::Form("an update of another type".to_string()))
+        );
+        assert_eq!(
+            lift("fn f(a: u32) -> u32 { let mut x = a; x += 1; x }", &plain()),
+            Err(Residue::Arithmetic("+=".to_string()))
+        );
+        // A field of a field is not a local's update.
+        let nested = types_of(
+            "struct Inner { items: Vec<u32>, n: u32 } struct Outer { inner: Inner, k: u32 }",
+        );
+        assert_eq!(
+            lift("fn f(mut o: Outer) -> Outer { o.inner.n = 2; o }", &nested),
+            Err(Residue::Statements)
+        );
+    }
+
+    #[test]
+    fn text_pushes_join_the_piece_after_the_text() {
+        let out = lifted(
+            "fn f(a: &str) -> String { let mut s = String::new(); s.push_str(a); s.push('!'); s }",
+        );
+        assert!(
+            out.contains("(let s2 : String := (prim join (cons s1 (cons \"!\" (nil String))) \"\" : String); s2)"),
+            "{out}"
+        );
+        let out = lifted("fn f(a: &str) -> String { let mut s = a.to_string(); s += \"x\"; s }");
+        assert!(
+            out.contains("(prim join (cons s (cons \"x\" (nil String))) \"\" : String)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn collection_pushes_append_and_set_inserts_sort() {
+        let out = lifted(
+            "fn f(a: u32) -> Vec<u32> { let mut v = Vec::new(); v.push(a); v.extend(vec![1, 2]); v }",
+        );
+        assert!(
+            out.contains("(prim append v (cons a (nil Nat)) : (List Nat))"),
+            "{out}"
+        );
+        assert!(
+            out.contains("(prim append v1 (cons 1 (cons 2 (nil Nat))) : (List Nat))"),
+            "{out}"
+        );
+        let out =
+            lifted("fn f(a: u32) -> BTreeSet<u32> { let mut v = BTreeSet::new(); v.insert(a); v }");
+        assert!(
+            out.contains("(let v1 : (List Nat) := (fInsert1 v a); v1)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("(if (item1 <? head1) then (cons item1 (cons head1 rest1))"),
+            "{out}"
+        );
+    }
+
+    // Across candidates (`lift_all`).
+
+    #[test]
+    fn a_caller_of_a_function_that_failed_is_dropped() {
+        let out = lift_modules(
+            &[(
+                "calc",
+                "fn bad(x: u32) -> u32 { x + 1 } fn caller(x: u32) -> u32 { bad(x) } fn outer(x: u32) -> u32 { caller(x) }",
+            )],
+            &plain(),
+        );
+        assert_eq!(out["bad"], Err(Residue::Arithmetic("+".to_string())));
+        assert_eq!(out["caller"], Err(Residue::Call("bad".to_string())));
+        // To the fixpoint: a caller of the dropped caller is dropped too.
+        assert_eq!(out["outer"], Err(Residue::Call("caller".to_string())));
+    }
+
+    #[test]
+    fn a_mutual_group_lifts_as_one() {
+        let types = types_of(
+            "enum Step { Hold(u32), Either(Box<Step>, Box<Step>), Sequence(Vec<Phase>) } struct Phase { label: String, step: Step }",
+        );
+        let out = lift_modules(
+            &[(
+                "sched",
+                "fn holds_off(step: &Step) -> bool { match step { Step::Hold(target) => *target == 0, Step::Either(a, b) => holds_off(a) || holds_off(b), Step::Sequence(phases) => phases_off(phases) } } fn phases_off(phases: &[Phase]) -> bool { match phases { [] => false, [first, rest @ ..] => phase_off(first) || phases_off(rest) } } fn phase_off(phase: &Phase) -> bool { holds_off(&phase.step) }",
+            )],
+            &types,
+        );
+        for (rust, measure) in [
+            ("holds_off", "measure: (size_of_Step step)"),
+            ("phases_off", "measure: (size_of_list_Phase phases)"),
+            ("phase_off", "measure: (size_of_Phase phase)"),
+        ] {
+            let def = out[rust].as_ref().expect("lifts");
+            assert!(def.contains("mutual: holdsOffMutual"), "{def}");
+            assert!(def.contains(measure), "{def}");
+        }
+    }
+
+    #[test]
+    fn an_ill_founded_cycle_is_refused() {
+        let out = lift_modules(
+            &[(
+                "calc",
+                "fn ping(n: u32) -> u32 { pong(n) } fn pong(n: u32) -> u32 { ping(n) }",
+            )],
+            &plain(),
+        );
+        let refused = Err(Residue::Form(
+            "mutual recursion on no argument of a nested family".to_string(),
+        ));
+        assert_eq!(out["ping"], refused);
+        assert_eq!(out["pong"], refused);
+    }
+
+    #[test]
+    fn same_named_functions_in_two_modules_stay_apart() {
+        let out = lift_modules(
+            &[
+                (
+                    "metric",
+                    "fn scale(x: u32) -> u32 { x / 2 } fn halve(x: u32) -> u32 { scale(x) }",
+                ),
+                (
+                    "report",
+                    "fn scale(x: u32) -> u32 { x / 4 } fn quarter(x: u32) -> u32 { scale(x) }",
+                ),
+                (
+                    "show",
+                    "use crate::metric::scale; fn shown(x: u32) -> u32 { scale(x) }",
+                ),
+                ("lost", "fn unread(x: u32) -> u32 { scale(x) }"),
+            ],
+            &plain(),
+        );
+        let def = |k: &str| out[k].clone().expect("lifts");
+        assert!(def("0#metric::scale").contains("name: metricScale"));
+        assert!(def("0#report::scale").contains("name: reportScale"));
+        // Each module reads the name as its own function.
+        assert!(
+            def("halve").contains("body: (metricScale x)"),
+            "{}",
+            def("halve")
+        );
+        assert!(
+            def("quarter").contains("body: (reportScale x)"),
+            "{}",
+            def("quarter")
+        );
+        // A module that declares neither reads the one it imports, or none.
+        assert!(
+            def("shown").contains("body: (metricScale x)"),
+            "{}",
+            def("shown")
+        );
+        assert_eq!(out["unread"], Err(Residue::Call("scale".to_string())));
+    }
+
+    #[test]
+    fn a_shared_type_name_resolves_to_the_type_its_module_means() {
+        let types = types_of("struct MetricBand { lo: u32 } struct ColorBand { hue: u32 }");
+        let out = lift_modules(
+            &[
+                (
+                    "metric",
+                    "fn low(b: &Band) -> u32 { b.lo } fn made() -> Band { Band { lo: 1 } }",
+                ),
+                (
+                    "report",
+                    "use crate::color::Band; fn hue(b: &Band) -> u32 { b.hue } fn tinted() -> Band { Band { hue: 2 } }",
+                ),
+            ],
+            &types,
+        );
+        let def = |k: &str| out[k].clone().expect("lifts");
+        assert!(
+            def("low").contains("parameters: [b : MetricBand]"),
+            "{}",
+            def("low")
+        );
+        assert!(
+            def("made").contains("body: (record MetricBand {lo := 1})"),
+            "{}",
+            def("made")
+        );
+        assert!(
+            def("hue").contains("parameters: [b : ColorBand]"),
+            "{}",
+            def("hue")
+        );
+        assert!(
+            def("tinted").contains("body: (record ColorBand {hue := 2})"),
+            "{}",
+            def("tinted")
+        );
+    }
 }

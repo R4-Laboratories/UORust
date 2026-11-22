@@ -245,6 +245,72 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
   (:3945-4516), integer arms (:4520-4972), `cast_value` (:2819-2864),
   comparisons/format (:2971-3269), `updated` (:7973-8170), cross-candidate
   (:10602-10957). PARTIAL (R1).
+  **RESOLVED** (Sprint 4, C12a): 61 tests in the trailing `mod tests` of
+  `lift.rs` (from :12899) each assert a fragment the arm emits, and for an arm
+  that refuses, the exact `Residue`. A new helper `lift_modules` (:12719)
+  lifts several modules' functions together through `lift_all`, and
+  `lift_display` (:12865) lifts a `Display` impl's `fmt`. Each family's plant
+  fails its test (`TEMPLATE-VERIFICATION.md`, TEST-02). By family:
+  - text methods: `text_lengths_lift_to_the_prelude_and_the_length_primitive`,
+    `text_trims_lift_to_the_side_they_trim`,
+    `text_prefix_and_suffix_tests_take_only_text_patterns`,
+    `text_replace_lifts_to_the_prelude`,
+    `text_lines_words_and_chars_lift_to_lists_of_text`,
+    `text_repeat_takes_the_count_first`, `text_ascii_case_lifts_to_the_ascii_maps`,
+    `text_ascii_classes_lift_on_characters_and_strings`,
+    `text_parse_bounds_a_natural_and_refuses_another_type`;
+  - integer arms: `nat_checked_sub_and_rem_are_none_where_they_fail`,
+    `nat_checked_mul_is_bounded_by_its_width`,
+    `nat_wrapping_forms_keep_the_low_bits`,
+    `nat_saturating_forms_stop_at_the_bounds`,
+    `nat_abs_diff_and_midpoint_stay_in_range`, `nat_min_and_max_are_one_test`,
+    `int_checked_forms_and_max_are_the_signed_primitives`,
+    `wide_integer_checked_forms_are_bounded_by_the_type`,
+    `a_narrow_signed_checked_form_is_width_residue`,
+    `integer_methods_outside_the_lift_are_residue` (pow, abs, signum,
+    rem_euclid and others are residue: no arm lifts them);
+  - Option and Result: `option_map_and_map_or_read_the_value_it_holds`,
+    `result_map_err_rebuilds_the_error`,
+    `option_and_then_and_filter_test_the_value_at_some`,
+    `option_ok_or_and_result_err_swap_the_wrapper`,
+    `unwrap_or_and_its_closure_are_the_default_at_none`,
+    `option_or_and_is_some_and_match_on_the_value`,
+    `a_wrapped_method_outside_the_lift_is_residue`;
+  - list combinators: `list_map_is_a_structural_helper`,
+    `list_filter_keeps_what_passes_and_count_is_its_length`,
+    `list_fold_threads_its_accumulator`,
+    `list_any_and_all_stop_at_the_first_answer`,
+    `list_find_and_position_stop_at_the_first_match`,
+    `list_rev_appends_each_head_after_the_rest`,
+    `list_zip_pairs_items_to_the_shorter_end`,
+    `list_enumerate_pairs_each_item_with_its_index`,
+    `list_skip_counts_down_its_count`,
+    `list_chain_nth_last_and_join_are_primitives`,
+    `list_combinators_outside_the_lift_are_residue` (`sum`, `max`, `product`
+    and `step_by` are residue);
+  - `cast_value`: `a_widening_cast_is_the_value_or_its_conversion_to_int`,
+    `a_narrowing_unsigned_cast_keeps_the_low_bits`,
+    `a_narrowing_or_sign_changing_cast_is_residue`;
+  - formatting and comparison: `format_joins_its_pieces_and_text_holes`,
+    `format_writes_numbers_and_booleans_as_text`,
+    `write_into_the_formatter_is_the_text_it_writes`,
+    `a_format_spec_or_another_write_target_is_residue`,
+    `naturals_compare_by_the_nat_tests`, `text_compares_by_its_scalars`,
+    `signed_integers_compare_by_less_than`,
+    `enums_and_booleans_compare_by_their_constructor`,
+    `options_compare_by_both_cases`,
+    `an_order_or_equality_the_lift_does_not_define_is_residue`;
+  - `updated`: `a_field_assignment_rebuilds_the_record`,
+    `a_push_into_a_field_appends_to_that_field`,
+    `an_enum_payload_update_is_its_constructor`,
+    `an_update_the_local_does_not_hold_is_residue` (a field of a field is
+    `Residue::Statements`), `text_pushes_join_the_piece_after_the_text`,
+    `collection_pushes_append_and_set_inserts_sort`;
+  - cross-candidate (`lift_modules`):
+    `a_caller_of_a_function_that_failed_is_dropped`,
+    `a_mutual_group_lifts_as_one`, `an_ill_founded_cycle_is_refused`,
+    `same_named_functions_in_two_modules_stay_apart`,
+    `a_shared_type_name_resolves_to_the_type_its_module_means`.
 - **GAP-TEST-03** MAJOR, L. MIR lowering unpinned beyond 11 digests: `binary_on`,
   `int_intrinsic`, memory/pointers (mir/lower.rs:4610-8490); `mir/link.rs`,
   `intrinsic.rs`, `ir.rs`, `spec.rs` have 0 tests. PARTIAL (R1).
@@ -411,7 +477,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-SEC-06 | SEC | MAJOR | S | no | CONFIRMED |
 | GAP-SEC-12 | SEC | MAJOR | S | yes | CONFIRMED |
 | GAP-TEST-01 | TEST | MAJOR | L | no | RESOLVED |
-| GAP-TEST-02 | TEST | MAJOR | L | no | PARTIAL |
+| GAP-TEST-02 | TEST | MAJOR | L | no | RESOLVED |
 | GAP-TEST-03 | TEST | MAJOR | L | no | PARTIAL |
 | GAP-TEST-04 | TEST | MAJOR | M | no | PARTIAL |
 | GAP-TEST-06 | TEST | MAJOR | L | no | PARTLY RESOLVED |
