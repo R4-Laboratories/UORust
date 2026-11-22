@@ -84,7 +84,7 @@
 #     1 proof::binds::{closure#0}: type outside the lift: serde_json::Value
 #     1 registry::crate_component::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphabetic
 #     1 wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions
-#   mir::Operand::Constant: 35
+#   mir::Operand::Constant: 34
 #     1 a string LexLean source cannot write
 #     1 certify::<impl certify::profile::Profile>::ratchet_from::promoted[0]
 #     1 embed::Sampled::of::promoted[0]
@@ -107,7 +107,6 @@
 #     1 the constant item order::ORDERING
 #     1 the constant item order::PROOF_COLUMN
 #     1 the constant item project::LEXLEAN_TOML
-#     1 the constant item project::compiler_semantics::SELF_LOCK
 #     1 the constant item std::string::String::as_str
 #     1 the constant item wf::Node::word
 #     1 {alloc1167: &std::sync::OnceLock<mir::stdlib::StdTable>}
@@ -278,7 +277,7 @@
 #     1 std::iter::Enumerate<std::slice::Iter<'_, (std::string::String, std::string::String)>>
 #     1 std::iter::Enumerate<std::slice::Iter<'_, project::Component>>
 #     2 std::iter::Enumerate<std::slice::Iter<'_, std::vec::Vec<char>>>
-#     1 std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5746:17: 5746:20}>
+#     1 std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5741:17: 5741:20}>
 #     1 std::iter::Filter<std::slice::Iter<'_, facts::FnFact>, {closure@crates/uorust/src/ingest.rs:746:32: 746:35}>
 #     1 std::iter::FlatMap<std::collections::btree_set::Iter<'_, std::string::String>, std::vec::Vec<lift::Ty>, {closure@crates/uorust/src/lift.rs:1099:54: 1099:57}>
 #     1 std::iter::Map<std::collections::btree_set::Iter<'_, std::string::String>, {closure@crates/uorust/src/order.rs:182:37: 182:40}>
@@ -327,7 +326,7 @@
 #     1 std::str::Split<'_, &str>
 #     1 std::str::Split<'_, [char; 2]>
 #     1 std::str::Split<'_, char>
-#     1 std::str::Split<'_, {closure@crates/uorust/src/project.rs:6086:16: 6086:30}>
+#     1 std::str::Split<'_, {closure@crates/uorust/src/project.rs:6081:16: 6081:30}>
 #     1 std::str::SplitWhitespace<'_>
 #     1 std::str::Utf8Error
 #     1 syn::Generics
@@ -359,9 +358,9 @@
 #     1 uorust_certified::types_accessor::Str
 #     1 uorust_certified::unicode_property::Str
 #     1 uorust_certified::uninhabited::Str
-#   mir::Verdict: 4
+#   mir::Verdict: 5
 #     2 LLV7002: Lean rejected `Uorust.Behavior` (error): omega could not prove the goal:
-#     2 a translation the verifier has not decided yet
+#     3 a translation the verifier has not decided yet
 #   signature: 3
 #   statements: 3
 #   type: 134
@@ -881,6 +880,11 @@ cause = "mir::Ty"
 functions = 3
 
 [[construct]]
+construct = "mir::Verdict: a translation the verifier has not decided yet"
+cause = "mir::Verdict"
+functions = 3
+
+[[construct]]
 construct = "the body has statements other than let"
 cause = "statements"
 functions = 3
@@ -1137,11 +1141,6 @@ functions = 2
 
 [[construct]]
 construct = "mir::Verdict: LLV7002: Lean rejected `Uorust.Behavior` (error): omega could not prove the goal:"
-cause = "mir::Verdict"
-functions = 2
-
-[[construct]]
-construct = "mir::Verdict: a translation the verifier has not decided yet"
 cause = "mir::Verdict"
 functions = 2
 
@@ -2001,11 +2000,6 @@ cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: the constant item project::compiler_semantics::SELF_LOCK"
-cause = "mir::Operand::Constant"
-functions = 1
-
-[[construct]]
 construct = "mir::Operand::Constant: the constant item std::string::String::as_str"
 cause = "mir::Operand::Constant"
 functions = 1
@@ -2526,7 +2520,7 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5746:17: 5746:20}>"
+construct = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5741:17: 5741:20}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2686,7 +2680,7 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6086:16: 6086:30}>"
+construct = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6081:16: 6081:30}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -7727,10 +7721,10 @@ reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
 
 [[residue]]
-kappa = "e1e7f993a8237789b897327ae2b42798d69394213d30b9fa240996dd0e57a150"
+kappa = "5aac8762f5147ad5909a640b69df20e968a078b6ade8e59fc89990209af98b28"
 function = "uorust::project::compiler_semantics"
 reason = "mir"
-detail = "mir::Operand::Constant: the constant item project::compiler_semantics::SELF_LOCK"
+detail = "mir::Verdict: a translation the verifier has not decided yet"
 
 [[residue]]
 kappa = "0aad2e8a91a4a0ab47424a2d95f3d80d7d1254fc39f84ee2a9e3fbdf707535e0"
@@ -7778,7 +7772,7 @@ detail = "mir::Ty: std::collections::BTreeSet<lift::Ty>"
 kappa = "dfc0d7cab9d26456c3716f11b6f77193223b923bb050d34e875d8a1b9e8c9a22"
 function = "uorust::project::foreign_crate"
 reason = "mir"
-detail = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5746:17: 5746:20}>"
+detail = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5741:17: 5741:20}>"
 
 [[residue]]
 kappa = "36a3cc676d83c1654cfdeb0f07b8c8b4855ca1f5ff4fa460024152569937291d"
@@ -7958,7 +7952,7 @@ detail = "mir::Operand::Constant: the constant item project::LEXLEAN_TOML"
 kappa = "8dc88bd771106676e5f7cbff4fe0272c5aabb6ba15e27545959fdb18979e67cd"
 function = "uorust::project::words"
 reason = "mir"
-detail = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6086:16: 6086:30}>"
+detail = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6081:16: 6081:30}>"
 
 [[residue]]
 kappa = "32f540e330344f10efa97e8456914778545d4d73323f8cfafcd1ed7cf348c830"
