@@ -318,3 +318,450 @@ commits and against mirrors served with `PRISM_TEMPLATE_RAW`:
 | a mirror's lock names a file its frame does not | refused: the lock's list against the frame's; nothing written |
 | a mirror's frame and lock both add `.github/workflows/x.yml` | refused: `names files outside the page`; nothing written |
 | an untouched mirror | pinned |
+
+## Browser acceptance and authoritative frame provenance (SM-07)
+
+The site frame is byte-locked to an immutable `UOR-Foundation/template` source
+commit in `frame.lock`; the matching source pins the acceptance-result validator
+alongside its Worker and page entrypoints. The `SM-07` suite checks that failed
+vector identities remain visible, invalid results are refused with three stable
+codes declared in `model/browser-acceptance-diagnostics.toml`, and private
+request buffers are not forwarded to the display. Its Rust conformance test
+invokes eight Node cases through the complete `just vv` workspace gate.
+
+The Pages workflow must still complete on merged main to establish deployment.
+
+### SM-07 planted-defect and restored control
+
+The non-vacuity oracle is the `require_complete_tap` function in
+`crates/conformance/tests/browser_acceptance.rs`. The same test first
+executes the real eight-case Node acceptance suite, then plants two defects
+**in its actual TAP output** before testing the unmodified result:
+
+| Plant | Input mutation | Required rejection |
+| --- | --- | --- |
+| Skipped tests | Replace the real `# pass 8` and `# skipped 0` summaries with `# pass 0` and `# skipped 8` | `SM-07: invalid TAP summary for pass` |
+| Missing required case | Rename the actual `worker preserves a zero-failures result` subtest | `SM-07: required test identity was skipped, removed, renamed or repeated` |
+| Restored control | Use the unmodified Node test transcript | Exactly eight named tests; `tests 8`, `pass 8`, `fail 0`, `cancelled 0`, `skipped 0`, `todo 0`; `require_complete_tap` accepts |
+
+**Reproduction/acceptance command:** `cargo test --workspace --locked`,
+invoked by the locked-SDK `just vv` gate. The two planted cases are expected
+to return `Err` and the restored input must return `Ok`; the Rust test
+fails if any negative plant is accidentally accepted or if the clean
+transcript is rejected. This is an embedded negative-control check rather
+than a separate intentionally red PR workflow. The exact-head hosted
+bootstrap run is the execution receipt; until that run passes, these
+remain source-level expected results, **not verified hosted outcomes**.
+
+## Script suites inside the acceptance gate
+
+Every Python and shell test suite under `scripts/` now runs under `just vv`
+through `script_suites_pass` in `crates/conformance/tests/ci.rs`. Suites are
+discovered with `git ls-files` glob pathspecs, so a new suite runs without
+editing the test. A suite is refused when it exits non-zero, runs no test,
+skips one or reports an expected failure (`verdict`), and every discovered suite
+must lie inside the factory's `test` obligation, judged by the factory's own
+`graph.covers` (`uncovered`). `factory_closure_holds` runs
+`prism-factory/graph.py reads`, which refused on `28926f95` because SM-07 reads
+`bootstrap/acceptance-result.test.mjs` without the obligation declaring it; the
+obligation now declares that file, the three site modules it loads,
+`scripts/release/` and `scripts/self-model/`, and the factory's text and
+certified bundle were regenerated in the SDK image by `prism-factory/README.md`,
+"Changing the graph" (`just factory-model` passes).
+
+The node suites `try/test.mjs` and `identity/test.mjs` drive Chromium through
+Playwright, which the SDK image does not carry; they stay in `try-page.yml`.
+
+### Planted defects and restored controls
+
+Run in the pinned SDK image, each with
+`cargo test -q --locked -p repo-conformance --test ci <test>`:
+
+| Plant | Check | Result with the plant | Restored |
+| --- | --- | --- | --- |
+| First `assertEqual` in `scripts/release/test_platforms.py` inverted | `script_suites_pass` | refused: `scripts/release/test_platforms.py: the suite exited non-zero` (`FAILED (failures=1)`) | passes |
+| `prism-factory/graph.toml` as on `28926f95` | `factory_closure_holds` | refused: `test reads bootstrap/acceptance-result.test.mjs (crates/conformance/tests/browser_acceptance.rs:56) without declaring it` | passes |
+| `"!scripts/release/"` added to the `test` obligation's inputs | `script_suites_pass` (coverage step) | refused: `suites outside the factory test obligation` | passes |
+
+The planted-output unit tests `verdict_accepts_only_a_suite_that_ran_and_passed`,
+`stale_names_exclusions_that_no_longer_exist`,
+`judge_coverage_refuses_a_run_it_cannot_trust` and
+`uncovered_follows_the_factory_rule` cover each refusal without a live failure:
+a non-zero exit, no or zero `Ran` count, `OK (skipped=1)`,
+`OK (expected failures=1)`, a cross-kind summary, a stale exclusion, a coverage
+run that stops early (`checked 1` for 8) or over-counts (`checked 9` for 8), and
+an `!` exclusion.
+
+### Review follow-up: suites run elsewhere, and the closure's view
+
+Two gaps found in review are closed. First, the three suites `vv` runs through
+another test were held only to their exit status. CI-01 now judges
+`test_pr_stage.py` through `verdict`, and that suite's nested run of
+`test_change_impact.py` checks the `Ran` count and an exact `OK` summary.
+`test_pages_identity.py` already refuses an incomplete run itself
+(`complete_result`), as `test_obligation_plan.py` (CI-02, from `main`) does. Second, the factory runs the `test` obligation in a
+closure that holds only its inputs, where a suite outside them was absent
+rather than refused. `scripts/ci/suites.txt` lists every suite and lies in an
+input; `script_suites_pass` refuses the list when it and the tree disagree
+(`inventory_diff`, with a planted-output unit test).
+
+| Plant | Check | Result with the plant | Restored |
+| --- | --- | --- | --- |
+| `scripts/release/` removed from the index, as in a closure without it | `script_suites_pass` | refused: `listed, not in this tree: scripts/release/test_platforms.py`, `…/test_qualify_tag.py` | passes |
+| `scripts/release/test_platforms.py` dropped from `scripts/ci/suites.txt` | `script_suites_pass` | refused: `in this tree, not listed in scripts/ci/suites.txt: scripts/release/test_platforms.py` | passes |
+| One test in `scripts/ci/test_change_impact.py` skipped | `trusted_change_impact_classification_ci_01` | refused: `AssertionError: 'OK (skipped=1)' != 'OK'` (nested check) | passes |
+| One test in `scripts/ci/test_pr_stage.py` skipped | `trusted_change_impact_classification_ci_01` | refused: `summary Some("OK (skipped=1)") is not exactly OK` | passes |
+
+## Removing an upstream.toml patch row keeps the gaps (OPS-03)
+
+`scripts/ci/upstream.py` `frame_pin` split `upstream.toml` on `\n[[patch]]\n`
+and dropped the matching chunk, so removing the last patch row also removed the
+comment and both `[[gap]]` tables after it (3117 bytes of the file at
+`28926f95`), and `scripts/ci/repin.py` `drop_rows` dropped a comment that
+precedes the next table. Both now call `scripts/ci/upstream_rows.py`
+`without_patch`, which removes a row by lines from its header, keeps the
+preamble and every comment that precedes a table, and refuses (`ValueError`)
+any shape its line rule cannot handle, checked by parsing the result with
+`tomllib`. `upstream.py main` reads `doc.get("patch", [])`, so a file with no
+patch rows left runs.
+
+`scripts/ci/test_upstream_rows.py` (12 cases, run by `script_suites_pass`)
+reads only the committed snapshot `scripts/ci/fixtures/upstream.toml` or inline
+fixtures. Planted defect: with `without_patch` replaced by the old split, the
+suite fails 7 of its cases, among them
+`test_last_patch_keeps_gaps_and_their_comment` (the gaps lost),
+`test_only_remaining_patch` and `test_main_with_no_patches_acts_on_none`
+(`KeyError: 'patch'`); with the new rule all 12 pass
+(`python3 -I scripts/ci/test_upstream_rows.py`: `Ran 12 tests`, `OK`).
+
+## Gate scanners that stopped refusing (GATE-01..04)
+
+Four source-reading gates could pass on the defect they exist to catch.
+`names_id` (`crates/conformance/src/meta.rs`) needs the `_` boundary before an
+ID's slug, so `due_1` no longer discharges `UE-1`. `test_names_in`
+(`crates/conformance/tests/bdd.rs`) no longer counts ignored, `cfg_attr`-ignored
+or conditionally compiled tests, tests in a `cfg`-gated inline module or file,
+or tests in fixture crates; a module gated in another file is not followed
+(GAP-GATE-02 stays partly open for that case). `uses_reference` and `floats`
+(`xtask/src/bootstrap.rs`) read the list-item form `- uses:` with any
+whitespace after the dash. `effective_lines` (`xtask/src/audit.rs`) ends a
+`#[cfg(test)]` item at its own terminator by kind (field, match arm or item),
+so `#[cfg(test)] mod generate;` no longer hides the shipped code after it.
+On the real tree the census drops 19 fixture-crate names and every registered
+ID still has its test; no newly exposed shipped line names an unsanctioned
+error; every workflow action is pinned.
+
+Run in the pinned SDK image (`cargo xtask validate` passes on the real tree):
+
+| Plant | Check | Result with the plant | Restored |
+| --- | --- | --- | --- |
+| `names_id` reverted to `name.ends_with(slug)` | `cargo test -p repo-conformance --test bdd the_meta_gate_is_falsifiable_cm_02` | refused: `SM-01 must be reported missing with only an unbounded name` | passes |
+| `#[ignore]` on `trusted_factory_obligation_plan_ci_02`, CI-02's only test | `... --test bdd every_id_has_a_scenario_and_a_test_cm_02` | refused: `CM-02: CI-02 is registered but no test name is ci_02 or ends in _ci_02` | passes |
+| `- uses: actions/download-artifact@v4` in `certified.yml` | `cargo xtask audit-bootstrap` | refused: `certified.yml contains a floating workflow input` | passes |
+| `#[cfg(test)] mod planted;` then `pub fn planted_limit() -> Result<(), String>` in `crates/uorust/src/lib.rs` | `cargo xtask audit-limits` | refused: `R5: ... crates/uorust/src/lib.rs:265:pub fn planted_limit() -> Result<(), String> {` | passes |
+
+The planted-source unit tests cover each rule without a live failure:
+`names_id_needs_an_underscore_boundary`,
+`test_names_in_drops_ignored_and_conditional_tests` (twelve shapes),
+`fixture_tests_are_not_counted`, `floating_workflow_input_plants_are_rejected`
+(four step forms, tag and pin) and
+`a_braceless_test_item_does_not_hide_the_next_item` (three braceless shapes
+refused; ten test-only shapes, among them a multi-line signature, a `where`
+clause, multi-line generics, `thread_local!`, `extern "C"` and a match arm,
+kept exempt with the shipped item after each still refused).
+
+## Ratchets that passed on missing or masked input (GATE-10..12)
+
+`certify ratchet` now refuses an absent `--manifest` or `--base-manifest` by
+name instead of reading it as a manifest that certifies nothing (which passed
+every head), and `scripts/hooks/ratchet-staged.sh` empties its directory first
+and passes an absent manifest through to that refusal. The ratchet refuses,
+before its count, a root the base certifies that no longer lifts at the head
+(`Profile::lost` in `crates/uorust/src/certify.rs`), so a lost root can no
+longer be masked by one gained elsewhere; a function lifted under a new κ is
+an edit owed to an export and stays under the count rule, and a deleted
+function is not a loss. The other half of GAP-GATE-12, a definition changed
+under an unchanged κ, stays open. `cargo xtask proof-reuse` refuses a run that
+names no SDK image, and `proof-keep` stages the new proof, swaps it in,
+confirms it and restores the earlier one on any failure (`install` in
+`xtask/src/proof.rs`).
+
+Run in the pinned SDK image:
+
+| Plant | Check | Result with the plant | Restored |
+| --- | --- | --- | --- |
+| `crates/certified/manifest.toml` removed from the index | `scripts/hooks/ratchet-staged.sh` | refused: `certify ratchet: target/ratchet-staged/head-manifest.toml does not exist; a ratchet against an absent manifest measures nothing` | `507 translator functions uncertified, none more than in the base` |
+| The lost-root refusal disabled | `cargo test -p uorust --lib a_root_that_no_longer_lifts` | refused: `not refused: Ok(1)` (2 uncertified at the base, 1 at the head) | passes |
+| The empty-image check disabled | `cargo test -p xtask reuse_needs_an_sdk_image` | refused | passes |
+| The old order: the kept proof removed before staging | `cargo test -p xtask keep_` | both keep tests refused: `kept proof: ... NotFound` | passes |
+
+`ratchet_refuses_an_absent_manifest` (`crates/uorust/tests/certify.rs`) runs
+the binary with each manifest missing in turn, and `a_deleted_root_is_not_a_loss`
+and the unchanged `the_ratchet_holds_any_scope_and_a_scope_only_widens` hold
+the rules the export dispatch in `scripts/ci/generate-branch.sh` relies on.
+
+## Paths that escaped their directory (SEC-02, SEC-07, SEC-08)
+
+`write` (`crates/uorust/src/lib.rs`) removed every path an earlier
+`uorust.manifest` listed, joined to `out` unchecked. `owned_outputs` now checks
+every line first: a malformed line, a path that is absolute, holds `..` or runs
+through a symlinked directory, or a listed file whose bytes differ from its
+digest refuses `out` as `ForeignOutput`, and nothing is removed; a listed file
+that is absent is skipped. A projection edited by hand is recovered with
+`git checkout` of its directory or by removing it. `crate_component`
+(`crates/uorust/src/registry.rs`) admits only a crates.io name
+(`[A-Za-z][A-Za-z0-9_-]{0,63}`) and version (`[0-9A-Za-z.+-]`, not `.` or
+`..`), so a spec cannot name the temporary work directory's parent, and
+`merge --crate` refuses a versioned spec it rejects instead of merging it under
+a library scope. `owned` and `remove_owned` (`crates/uorust/src/error.rs`)
+refuse to remove a directory that holds `.git` (a directory or a worktree's
+file) or that is the working directory or one of its ancestors; `diagnose`,
+`admit_roots`, `production_build` and `embed::replace_dir` remove through it,
+and `sync` checks its `--dir` before it removes `roots`. The guard rules out
+the losses the repository cannot undo; it does not prove the engine wrote a
+directory.
+
+Run in the pinned SDK image, each with `cargo test -p uorust <filter>`:
+
+| Plant | Check | Result with the plant | Restored |
+| --- | --- | --- | --- |
+| `write` back to the old unchecked loop | `--lib write_refuses` | both refused: `left: Ok(())`, `right: Err(ForeignOutput(...))` | passes |
+| `crate_component` admits anything | `--lib spec_refuses`, `--test cli merge_refuses` | both refused | passes |
+| `owned` admits a directory holding `.git` | `--lib replace_dir_refuses`, `--lib sync_refuses` | both refused: `left: Ok(())`, `right: Err(ForeignOutput(...))` | passes |
+
+`owned_refuses_a_checkout_and_the_working_directory` runs on temporary
+directories only and never changes or removes the process's working directory.
+
+## Lanes through pull requests (GOV-02)
+
+`scripts/hooks/lane-push.sh` pushes a lane's commits to `lane/<n>` and opens a
+draft pull request against `main`; it never pushes `main`. The branch is never
+rewritten: only a first push, when `git ls-remote` finds no branch, rebases
+onto `origin/main`, and every later push is a plain fast-forward the forge
+refuses while the branch holds commits the worktree lacks (CI's regeneration
+merges, `scripts/ci/push-branch.sh`). `scripts/hooks/push-base.sh` decides
+which pushes the pre-push hook gates (`main` and `lane/*`) and the base it
+diffs against (for a lane, its merge base with `origin/main`).
+`scripts/ci/test-lane-push.sh` runs the real scripts against a temporary bare
+remote with fake `gh` and `cargo`, 13 scenarios.
+
+Each plant made with `~/vm-plant-c5.sh`, the suite run, the file restored:
+
+| Plant | Scenario that refused it |
+| --- | --- |
+| (a) push to `HEAD:main` | 1: lane/3 is not HEAD |
+| (b) the open-PR check removed | 2: a second PR was opened |
+| (c) the push's failure ignored | 3: a refused push exited 0 |
+| (d) the `LANE_N` check admits any value | 4: `LANE_N=x` exited 0 |
+| (e) `--force` on the push | 5: a push over another writer's commit exited 0 |
+| (f) a rebase on every push | 2: lane-push exited non-zero |
+| (g) `lane/*` not gated by `push-base.sh` | 6: the hook passed a lane push its gates refuse |
+| (h) the lane base is the remote's old lane head | 9: lane base |
+| (i) branch existence read from the stale local ref | 10: the restart did not start from main |
+| (j) the deletion skip after `push-base.sh` | 11: the hook refused a deletion |
+| (k) a failed base ignored (`\|\| true`) | 12: the hook passed a push whose base it could not compute |
+| (l) `gh pr create --fill`, which reads a local `lane/<n>` the worktree lacks (Codex review) | 1: lane-push exited non-zero |
+
+With every plant restored, all 13 scenarios pass.
+
+## Meta-gate and model refusals that are tested (GATE-05, 06, 09; TEST-01)
+
+The meta-gate (`crates/conformance/src/meta.rs`) now reads the ledger's open
+claims as well as the register's, matches IDs and assertive words as whole
+tokens rather than substrings, refuses an open claim whose statement or whose
+discharging test's name asserts it, and refuses an ID tagged in two scenarios,
+a scenario outside its row's suite and a ledger feature that is not a file.
+`crates/model` refuses a register ID that is not `XX-NN` and a ledger ID
+claimed twice. CM-01..CM-03 are registered. Every refusal of the meta-gate and
+every `ModelError::Inconsistent` refusal has a planted test asserting its
+text.
+
+Each plant made with `~/vm-plant-c10a.sh` in the pinned SDK image, the named
+test run, the file restored:
+
+| Plant | Test that refused it |
+| --- | --- |
+| (a) assertive words matched as substrings again | `ids_and_words_match_as_tokens` |
+| (b) open IDs from the register only | `open_ledger_claims_are_scanned` |
+| (c) no register ID format check | `a_malformed_id_is_refused` |
+| (d) no duplicate ledger ID check | `a_duplicate_ledger_id_is_refused` |
+| (e) no suite check on a scenario | `a_scenario_outside_its_rows_suite_is_refused` |
+| (f) the CM rows renamed out of the register | `claimed_prefixes_are_registered` (`["cm"]`) |
+| (g) no one-scenario-per-ID check | `an_id_tagged_twice_is_refused` |
+| (h) no ledger feature check | `an_unresolved_ledger_feature_is_refused` |
+
+The new ID check in `crates/model` is written in the shape the lift admits
+(`split_once`, `bytes().all`), so `repo_model::Model::check`, which is lifted,
+stays lifted (UE-16).
+
+## xtask refusals that are tested (GATE-08; TEST-01)
+
+`audit-limits` compares a `Result`'s error type exactly, by the last segment of
+its last generic argument, instead of looking for a sanctioned name anywhere
+after `Result<`. `check-model`, `audit-deferral` and every refusal of bootstrap
+`audit()` now have a planted test. `audit()` runs through `audit_with`, whose
+SDK inventory check is given, so the test runs every other refusal outside the
+SDK. The bootstrap test copies this repository's trust root (`.github/`,
+`.devcontainer/`, the locks, the contract and the policy files) into a scratch
+directory and, where a plant edits a policy file, records its new digests the
+way a reviewed template update does. The factory `test` obligation now
+declares those files, so the test passes inside its closure.
+
+Each plant made with `~/vm-plant-c10b.sh` in the pinned SDK image, the named
+test run, the file restored:
+
+| Plant | Test that refused it |
+| --- | --- |
+| (g) the sanction matched by substring again | `a_non_sanctioned_error_type_is_refused` |
+| (h) `audit_deferral` reports nothing | `a_deferral_marker_is_refused` |
+| (i) check-model never compares the file | `a_stale_conformance_is_refused` |
+| (j) the `pull_request_target` check dropped | `audit_with_refuses_each_planted_defect` |
+| (k) a missing `template.lock` accepted | `audit_with_refuses_each_planted_defect` |
+| (l) the test-item scanner forgets a string continued onto the next line | `a_continued_string_does_not_end_the_test_module` |
+| (m) only `'{'` and `'}'` read as character literals, so `'"'` opens a string (Codex review) | `a_quote_character_opens_no_string` |
+| (n) no raw-string openers, so `r#"""#` ends its line inside a string (Codex review) | `a_raw_string_closes_at_its_own_delimiter` |
+| (o) block comments read as code, so a quote in `/* ... */` opens a string; and `//*` read as a block comment (afflom's review) | `a_block_comment_opens_no_string` |
+
+## Translator pins in lift.rs (TEST-02)
+
+The arms of the translator in `crates/uorust/src/lift.rs` that no test
+reached now each have a test that feeds a function through `lift()` and
+asserts a fragment of the LexLean the arm emits, and, for an arm that
+refuses, the exact `Residue`. Every expected fragment was read from the
+translator's output, not written by hand. The 61 tests and their helpers sit
+at the end of the trailing `mod tests`, so no register row moves, and no
+product code changed, so `frontier.toml` is unchanged.
+
+Two helpers join `lift()`:
+
+- `lift_modules` gives each function of several modules its own `Candidate`
+  and lifts them together through `lift_all`. A function name two modules
+  declare is keyed by its module, and each module reads it as its own, the
+  one its `use` names, or none. A type `<Module><Name>` is the `<Name>` its
+  module, and a module that imports it, reads.
+- `lift_display` lifts a `Display` impl's `fmt` with its formatter, which is
+  how `write!` reaches `write_macro`.
+
+Each plant made in `~/w7` in the pinned SDK image, the lift tests run, the
+file restored:
+
+| Family | Plant | Test that refused it |
+| --- | --- | --- |
+| text methods (`text_method`) | `textReplace` given its pattern and replacement swapped | `text_replace_lifts_to_the_prelude` |
+| integer arms (`method_nat_abs_diff`) | the `then` branch subtracts the larger from the smaller | `nat_abs_diff_and_midpoint_stay_in_range` |
+| Option and Result (`wrapped_method`) | `ok_or`'s error wrapped in extra parentheses | `option_ok_or_and_result_err_swap_the_wrapper` |
+| list combinators (`comb_rev`) | each head prepended instead of appended | `list_rev_appends_each_head_after_the_rest` |
+| `cast_value` | a narrowing cast's remainder given a default of 1 | `a_narrowing_unsigned_cast_keeps_the_low_bits` |
+| comparison | `a > b` on naturals emitted as `(a <? b)` | `naturals_compare_by_the_nat_tests`, and four tests whose closures compare by `>` |
+| `updated` | a text update joins the piece before the text | `text_pushes_join_the_piece_after_the_text` |
+| cross-candidate (`lift_all`, `mutual_group`) | a mutual group labelled `<name>Group` instead of `<name>Mutual` | `a_mutual_group_lifts_as_one` |
+
+Not pinned as lifting: `pow`, `checked_pow`, `abs`, `signum`, `rem_euclid`,
+`count_ones`, `Option::xor`, and the iterator `max`, `product` and `step_by`
+have no arm, so the tests pin their `method call .<name>` residue instead. An
+update of a field's field is refused as a statement before `updated` runs,
+and the tests pin that refusal (`Residue::Statements`). An enum payload
+changed in place through `&mut` is refused at the reference, before
+`updated`, so the tests pin an enum payload update as an assignment of the
+whole value, to a field or to a local.
+
+## MIR lowering pins (TEST-03)
+
+The MIR path's lowering, its core link, its intrinsic table and its IR now
+each have tests that assert the LexLean a case lowers to, or its exact
+`Residue`. Every lowered case is a real dump: rustc 1.97.1, the pinned
+toolchain, dumped scratch crates in the SDK image with the `mir::FLAGS` dump
+flags, and each constant names the function it came from. Every expected
+fragment was read from the lowering's output. The tests sit in the trailing
+`mod tests` of `mir/lower.rs` and in new modules at the end of `mir/link.rs`,
+`mir/intrinsic.rs` and `mir/ir.rs`, so no register row moves, and no product
+code changed, so `frontier.toml` is unchanged.
+
+- `binary_on` (workspace scope, `core: None`): add, sub and mul with their
+  overflow theorems, shl and shr under their bound, and unsigned and signed
+  `Lt`.
+- Memory: a deref of `&u32`, a tuple field, and an array index under its
+  bounds theorem.
+- `int_intrinsic`: ctpop, ctlz, cttz, bswap, rotate_left and unchecked_add,
+  lowered in core's scope against a `CoreLink` whose declarations are a
+  scratch `library/core/src/intrinsics/mod.rs` of `#[rustc_intrinsic]`
+  declarations. Outside core's scope each is the residue
+  `TerminatorKind::Call: intrinsics::<name>`.
+- `CoreLink` over the `bool` dumps of `tests/fixtures/core`, read at run
+  time: how bodies and impls are kept, how a call's path is found, and how an
+  instance binds a call's type arguments.
+- The intrinsic table's names are unique.
+- The parser keeps an array repeat, a tail call and inline assembly as their
+  kinds and text. The lowering reads the repeat from its text and refuses the
+  other two by their kinds. Every `spec` kind is one row of
+  `mir::coverage::report()`, in order, and reads back to its path.
+
+Each plant made in `~/w7` in the pinned SDK image, the family's tests run, the
+file restored:
+
+| Family | Plant | Test that refused it |
+| --- | --- | --- |
+| `binary_on` | unsigned `Lt` emitted as `(x <=? y)` (`lower.rs:4687`) | `comparisons_lower_by_signedness` |
+| memory | the index helper named `mirAt<T>` instead of `mirIndex<T>` (`lower.rs:3962`) | `an_array_index_reads_under_its_bounds_theorem` |
+| `int_intrinsic` | `unchecked_add` lowered as `SubUnchecked` (`lower.rs:6164`) | `unchecked_add_has_cores_precondition_as_a_theorem` |
+| `CoreLink` | `path` takes a lone last segment only when the body's path does not end with the call's (`link.rs:586`) | `a_call_finds_its_body_by_its_last_segments` |
+| intrinsic table | a second `rotate_left` row in place of `rotate_right` (`intrinsic.rs:93`) | `table_keys_are_unique` |
+| IR parser | a tail call kept as `Yield` (`parse.rs:985`) | `a_line_the_parser_cannot_read_is_kept_as_its_kind_and_text` |
+| coverage report | the `UnOp` rows left out of `table()` (`coverage.rs:252`) | `every_spec_kind_round_trips_through_the_coverage_report` |
+
+Not pinned: lowering that needs a target data layout. A raw pointer read and
+`transmute` resolve through non-empty `layouts`, and these tests lower with
+none, so GAP-TEST-03 keeps them open. No `core` dump in `tests/fixtures/core`
+calls an integer intrinsic or an arithmetic operator, so those cases come
+from the scratch dumps instead.
+
+## Goldens and message texts (TEST-04, TEST-05)
+
+The embedding, the bridge's project and the kept layouts now each have a
+test that fails when their bytes change, and every error text and the cheap
+CLI messages are pinned. Every expected value was read from a run in the
+pinned SDK image. The tests sit in the trailing test modules of `embed.rs`
+(`platform_tests`), `bridge.rs`, `layouts.rs` and `error.rs`, and at the end
+of `tests/cli.rs`, so no register row moves, and no product code changed, so
+`frontier.toml` is unchanged.
+
+- `embed_project_is_byte_stable`: the sorted paths of
+  `embed_project("core", &[], {}, MAX_FILE_BYTES)` and each file's sha256, an
+  inline table its failure prints in full, to copy over it.
+- `project_is_byte_stable`: the same table for the bridge's project of the
+  `bool` dumps of `tests/fixtures/core` with their shallow translations, read
+  at run time. Both translated bodies are pending, so `bridge.json` holds the
+  reasons and no part is written.
+- `verify_refuses_a_missing_or_malformed_state_before_lexlean`: an absent
+  `bridge.json` is an `Io` refusal by its path, and a truncated one a
+  `Malformed` with serde's reason, before `lexlean` runs or `.lexlean` is
+  made, so neither depends on PATH.
+- `a_kept_layout_file_round_trips_byte_for_byte`: the committed
+  `tests/fixtures/layouts/sample.json` (a pointer, a float, an uninhabited
+  type, a direct tag and a niche) loads, writes back as `layouts::run` writes
+  it to its own bytes, and is found by its trimmed names.
+  `layouts_of_no_aggregate_ask_for_nothing_ue_19` also compares the empty
+  `layouts.json` it writes byte for byte.
+- `every_error_reads_as_documented`: each of the 12 `UorustError` variants'
+  `to_string()`, with an exhaustive match so a new variant needs a row.
+- `tests/cli.rs`: `an_error_is_printed_after_the_uorust_prefix` (the whole
+  stderr of `bridge` on a project without its state),
+  `a_malformed_link_is_refused_by_its_text`, and
+  `project_and_check_print_what_they_did` (the stdout of `project` and
+  `check` on the thermostat fixture). The absent-manifest ratchet message is
+  pinned already in `tests/certify.rs` and is not repeated.
+
+Each plant made in `~/w7` in the pinned SDK image, the test run, the file
+restored:
+
+| Family | Plant | Test that refused it |
+| --- | --- | --- |
+| embed golden | the generated `lakefile.toml` stating version `0.1.1` (`embed.rs:3992`) | `embed_project_is_byte_stable`, and `project_is_byte_stable` with it |
+| error text | `Malformed` read "did not parse" (`error.rs:69`) | `every_error_reads_as_documented` |
+| CLI prefix | the binary's prefix `uorust error: ` (`main.rs:1068`) | `an_error_is_printed_after_the_uorust_prefix`, `a_malformed_link_is_refused_by_its_text` |
+| layouts round trip | `TypeLayout::uninhabited` marked `#[serde(skip)]` (`layouts.rs:95`) | `a_kept_layout_file_round_trips_byte_for_byte` |
+
+Not pinned: the success path of `bridge::verify`, which runs `lexlean` and
+Lean and so needs the SDK's tools on PATH; it stays open in GAP-TEST-04. The
+core fixture's bridge project has no theorem part, since both its bodies are
+pending, so `render_parts` of a part with blocks is not in the golden.

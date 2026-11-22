@@ -464,13 +464,11 @@ pub(crate) fn project(
         if !file.exists() {
             continue;
         }
-        let doc: toml::Table =
-            crate::embed::read_text(&file)?
-                .parse()
-                .map_err(|e| UorustError::Malformed {
-                    path: file.clone(),
-                    reason: format!("{e}"),
-                })?;
+        let text = crate::embed::read_text(&file)?;
+        let doc: toml::Table = toml::from_str(&text).map_err(|e| UorustError::Malformed {
+            path: file.clone(),
+            reason: format!("{e}"),
+        })?;
         let rows = doc
             .get("fn")
             .and_then(toml::Value::as_array)
@@ -1203,8 +1201,10 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), UorustError> {
     Ok(())
 }
 
-/// How long the screen lets one part's Lean process run.
-const SCREEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+/// How long the screen lets one part's Lean process run: as long as
+/// `lexlean verify` lets a part run, [`PART_TIMEOUT_MS`].
+const SCREEN_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(PART_TIMEOUT_MS);
+const _: () = assert!(SCREEN_TIMEOUT.as_millis() == 120_000);
 
 /// Elaborate every part with Lean directly, against the imports LexLean
 /// verifies, each theorem bounded by [`SCREEN_HEARTBEATS`]: what each part
@@ -1989,5 +1989,184 @@ mod tests {
         assert!(text.contains("bridged = \"proved\"\nmeasured = \"c0\"\ndigest"));
         assert!(text.contains("bridged = \"pending\"\npending = \"remeasure\""));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The bridge's project of the core fixture's `bool` dumps, embedded
+    /// with their shallow translations: its sorted paths and each file's
+    /// sha256. The fixture's two translated bodies are pending, so the
+    /// project holds no part, and `bridge.json` the reason each has none.
+    ///
+    /// To regenerate, run this test and copy the table its failure prints
+    /// over [`BRIDGED`], then `cargo fmt`.
+    #[test]
+    fn project_is_byte_stable() {
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/core");
+        let work = std::env::temp_dir().join(format!("bridge-golden-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&work);
+        let dumps = work.join("mir");
+        std::fs::create_dir_all(dumps.join("bool")).expect("the dumps");
+        for entry in std::fs::read_dir(fixture.join("mir/bool")).expect("the fixture") {
+            let entry = entry.expect("a dump");
+            std::fs::copy(entry.path(), dumps.join("bool").join(entry.file_name()))
+                .expect("copied");
+        }
+        std::fs::write(
+            dumps.join("target.toml"),
+            "triple = \"x86_64-unknown-linux-gnu\"\npointer_width = 64\n",
+        )
+        .expect("the target");
+        let scope = crate::mir::core::Scope::library("core", crate::mir::TOOLCHAIN);
+        let shards = crate::mir::core::census(&scope, &fixture, &dumps, &[]).expect("the census");
+        let (shallow, out) = (work.join("shallow"), work.join("bridge"));
+        write_shallow(&shallow, &shards).expect("the shallow translations");
+        crate::embed::embed(
+            "core",
+            &fixture.join("library"),
+            &dumps,
+            &work.join("embedding"),
+            &[],
+            &crate::embed::Outputs {
+                bridge: Some((&shallow, &out)),
+                ..Default::default()
+            },
+        )
+        .expect("the embedding");
+        let mut paths = Vec::new();
+        let mut stack = vec![out.clone()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).expect("a directory") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    paths.push(path);
+                }
+            }
+        }
+        let mut rows: Vec<(String, String)> = paths
+            .iter()
+            .map(|p| {
+                let rel = p.strip_prefix(&out).expect("under the project");
+                let rel = rel.to_string_lossy().replace('\\', "/");
+                let bytes = std::fs::read(p).expect("a file");
+                (rel, crate::project::sha(&bytes))
+            })
+            .collect();
+        rows.sort();
+        let _ = std::fs::remove_dir_all(&work);
+        let got: String = rows
+            .iter()
+            .map(|(path, sha)| format!("        ({path:?}, {sha:?}),\n"))
+            .collect();
+        let pinned: String = BRIDGED
+            .iter()
+            .map(|(path, sha)| format!("        ({path:?}, {sha:?}),\n"))
+            .collect();
+        assert!(
+            got == pinned,
+            "the bridge's project changed; the table is now:\n{got}"
+        );
+    }
+
+    /// The files of the bridge's project of the core fixture, by path, each
+    /// with its sha256.
+    const BRIDGED: &[(&str, &str)] = &[
+        (
+            "bridge.json",
+            "f3968690af46fedcfcd9ccfdf4224a6b71d9bfa9cf90fd7659963eaf22b6ffe8",
+        ),
+        (
+            "lake-manifest.json",
+            "f0e1f8d8187d47f154ff243c91d9dcf346f2a33301f2df5823d8544485f1cc7c",
+        ),
+        (
+            "lakefile.toml",
+            "b62acaafec6c930a78d9bbd4738bc7b0c627c28b1dd7fc94eeff3cd13a9da4f8",
+        ),
+        (
+            "language/uorust.mir/entries/bodies.toml",
+            "7ced2b980bd2069820d33d2d11da23a7ec8bdcecda7da83223b9a6419d4b4680",
+        ),
+        (
+            "language/uorust.mir/entries/checks.toml",
+            "1a7d0bb8fdbaa7e157c40921d3873bb01314d55ef88cfa384862b0bf7a16ec60",
+        ),
+        (
+            "language/uorust.mir/entries/semantics.toml",
+            "c72f5925128a9d2099899fe27101adb12c5cef20022a8f026f3cdca7d261169a",
+        ),
+        (
+            "language/uorust.mir/lexicon.toml",
+            "dca8fd33aeb5f18408b2a52dfe32d68b1d63c2b9a28a7488116496b4d58afc88",
+        ),
+        (
+            "language/uorust.titles/entries/behavior.toml",
+            "40813fd08e1f6d0e30680a050f481c3a3746528389f0a4f468c5a793a51954b3",
+        ),
+        (
+            "language/uorust.titles/entries/supply-chain.toml",
+            "da71d931a70afde8f4702287d7f72263963bab01058d1051cc575d72a0015aa2",
+        ),
+        (
+            "language/uorust.titles/entries/text.toml",
+            "a5e11937a3f7acc79ddc3fb6f14c61fe8925efdf998cbc40bcdd20357b4395ff",
+        ),
+        (
+            "language/uorust.titles/lexicon.toml",
+            "3ce4bd0428b226fd05157df29987cf51819d391756100788501058df2701772b",
+        ),
+        (
+            "lean-toolchain",
+            "8e3538e0ab5f81a3ee04927d8838c8c674e0e112838b4b3ce87ec218143276af",
+        ),
+        (
+            "lexlean.toml",
+            "40c0c80e93043964db334bfacb43fe71e99a9671ad413fe2c6d817d055c1be14",
+        ),
+        (
+            "src/Mir.lex.tex",
+            "a20b728a18a622e2431be933f56bbd1a3a669dc9308fedd083759ab332bda723",
+        ),
+        (
+            "src/Prelude.lex.tex",
+            "41c1dd7caf1703c0fa5379f6093ae7e3b972026ca90e2eefc274046d4d89ee65",
+        ),
+    ];
+
+    /// `verify` refuses a project without its state file, and one whose
+    /// state does not parse, before it runs `lexlean`: neither depends on
+    /// what PATH holds.
+    #[test]
+    fn verify_refuses_a_missing_or_malformed_state_before_lexlean() {
+        let dir = std::env::temp_dir().join(format!("bridge-state-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let state = dir.join(STATE);
+        let missing = verify(&dir, None, None).expect_err("no state file");
+        assert!(
+            matches!(&missing, UorustError::Io { path, .. } if path == &state),
+            "{missing:?}"
+        );
+        assert_eq!(
+            missing.to_string(),
+            format!(
+                "{}: No such file or directory (os error 2)",
+                state.display()
+            )
+        );
+        std::fs::write(&state, "{\"parts\": [").expect("plant");
+        let malformed = verify(&dir, None, None).expect_err("malformed state");
+        assert!(
+            !dir.join(".lexlean").exists(),
+            "lexlean's work is not begun"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            malformed,
+            UorustError::Malformed {
+                path: state.clone(),
+                reason: "EOF while parsing a list at line 1 column 11".into(),
+            }
+        );
     }
 }

@@ -71,7 +71,15 @@ impl Ledger {
     /// established --- lives in `repo-conformance`, because it needs the
     /// test names, not the model.
     pub fn check(&self) -> Result<(), ModelError> {
+        let mut seen: Vec<&str> = Vec::new();
         for c in &self.claim {
+            if seen.contains(&c.id.as_str()) {
+                return Err(ModelError::Inconsistent(format!(
+                    "{}: claimed twice in the ledger",
+                    c.id
+                )));
+            }
+            seen.push(&c.id);
             match c.level {
                 Level::SomeTrue => {
                     if c.authority.is_none() {

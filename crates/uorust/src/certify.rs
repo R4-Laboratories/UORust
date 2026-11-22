@@ -346,9 +346,7 @@ pub fn diagnose(input: &Input<'_>, out: &Path, root: &str) -> Result<(), UorustE
         targets,
     } = *input;
     profile.descriptor(targets)?;
-    if out.exists() {
-        std::fs::remove_dir_all(out).map_err(|e| io(out, e))?;
-    }
+    crate::error::remove_owned(out)?;
     let only: BTreeSet<String> = [root.to_string()].into_iter().collect();
     let named = production(
         profile,
@@ -472,9 +470,7 @@ pub fn admit_roots(input: &Input<'_>, out: &Path) -> Result<Admission, UorustErr
     let prefix = format!("{}.{BEHAVIOR}.", module_prefix(projection)?);
     let mut compiler: BTreeMap<String, String> = BTreeMap::new();
     let admitted = loop {
-        if out.exists() {
-            std::fs::remove_dir_all(out).map_err(|e| io(out, e))?;
-        }
+        crate::error::remove_owned(out)?;
         let named = production(profile, projection, out, register, targets, &compiler, None)?;
         if named.is_empty() {
             break named;
@@ -502,7 +498,7 @@ pub fn admit_roots(input: &Input<'_>, out: &Path) -> Result<Admission, UorustErr
     };
     let path = out.join(REFUSALS);
     let text = std::fs::read_to_string(&path).map_err(|e| io(&path, e))?;
-    let doc: toml::Value = text.parse().map_err(|e| UorustError::Malformed {
+    let doc: toml::Value = toml::from_str(&text).map_err(|e| UorustError::Malformed {
         path: path.clone(),
         reason: format!("{e}"),
     })?;
@@ -716,9 +712,7 @@ pub fn production_build(
     // Refused before anything is written: no descriptor to export to.
     profile.descriptor(targets)?;
     for dir in [out, kept] {
-        if dir.exists() {
-            std::fs::remove_dir_all(dir).map_err(|e| io(dir, e))?;
-        }
+        crate::error::remove_owned(dir)?;
         std::fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
     }
     let program = compiler.program.clone();
@@ -1082,6 +1076,7 @@ fn build_batch(
     compiler: &BTreeMap<String, String>,
     batch: &[String],
 ) -> Result<(Vec<String>, Option<Outcome>), UorustError> {
+    // A child of the `out` that `production_build` guarded.
     if dir.exists() {
         std::fs::remove_dir_all(dir).map_err(|e| io(dir, e))?;
     }
@@ -1308,7 +1303,7 @@ fn declarations(source: &str) -> (Vec<String>, BTreeMap<String, String>, Vec<Str
 fn project_files(projection: &Path) -> Result<Vec<(String, String)>, UorustError> {
     let config_path = projection.join("lexlean.toml");
     let config_text = std::fs::read_to_string(&config_path).map_err(|e| io(&config_path, e))?;
-    let config: toml::Value = config_text.parse().map_err(|e| UorustError::Malformed {
+    let config: toml::Value = toml::from_str(&config_text).map_err(|e| UorustError::Malformed {
         path: config_path.clone(),
         reason: format!("{e}"),
     })?;
@@ -1318,7 +1313,7 @@ fn project_files(projection: &Path) -> Result<Vec<(String, String)>, UorustError
         .and_then(toml::Value::as_str)
         .unwrap_or("lexlean.lock");
     if let Ok(text) = std::fs::read_to_string(projection.join(lock)) {
-        if let Ok(doc) = text.parse::<toml::Value>() {
+        if let Ok(doc) = toml::from_str::<toml::Value>(&text) {
             files.extend(
                 doc.get("workspace_file")
                     .and_then(toml::Value::as_array)
@@ -1369,7 +1364,7 @@ fn package_rows(config: &Path) -> Result<Vec<(String, String, String)>, UorustEr
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(io(config, e)),
     };
-    let doc: toml::Value = text.parse().map_err(|e| UorustError::Malformed {
+    let doc: toml::Value = toml::from_str(&text).map_err(|e| UorustError::Malformed {
         path: config.to_path_buf(),
         reason: format!("{e}"),
     })?;
@@ -1399,7 +1394,7 @@ fn package_rows(config: &Path) -> Result<Vec<(String, String, String)>, UorustEr
 fn source_roots(config: &Path) -> Vec<String> {
     let roots: Vec<String> = std::fs::read_to_string(config)
         .ok()
-        .and_then(|t| t.parse::<toml::Value>().ok())
+        .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
         .and_then(|doc| {
             Some(
                 doc.get("source_roots")?
@@ -1550,7 +1545,7 @@ pub fn project_identity(input: &Input<'_>, compiler: &Compiler) -> Result<String
     let mut files: BTreeMap<String, String> = project_files(projection)?.into_iter().collect();
     let lock = std::fs::read_to_string(&config)
         .ok()
-        .and_then(|t| t.parse::<toml::Value>().ok())
+        .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
         .and_then(|d| d.get("lockfile")?.as_str().map(str::to_string))
         .unwrap_or_else(|| "lexlean.lock".to_string());
     let lock_path = projection.join(&lock);
@@ -2050,6 +2045,7 @@ fn keep_carried(kept: &Path, carried: &[&Carried], results: &str) -> Result<(), 
 /// every package's `src/lib.rs` and Cargo manifest, at their paths in the
 /// bundle.
 fn keep(bundle: &Path, to: &Path) -> Result<std::path::PathBuf, UorustError> {
+    // A child of the `kept` that `production_build` guarded.
     if to.exists() {
         std::fs::remove_dir_all(to).map_err(|e| io(to, e))?;
     }
@@ -2510,7 +2506,7 @@ impl Manifest {
             path: path.to_path_buf(),
             reason,
         };
-        let doc: toml::Value = text.parse().map_err(|e| bad(format!("{e}")))?;
+        let doc: toml::Value = toml::from_str(text).map_err(|e| bad(format!("{e}")))?;
         if doc.get("schema").and_then(toml::Value::as_str) != Some(SCHEMA) {
             return Err(bad(format!("not a {SCHEMA} manifest")));
         }
@@ -2729,6 +2725,12 @@ pub(crate) fn sync(
         adapters,
         ..
     } = *sync;
+    // `roots` is removed below: the directory it sits in must be the
+    // engine's to write, which a checkout or the working directory is not.
+    let cwd = std::env::current_dir().map_err(|e| io(dir, e))?;
+    if !crate::error::owned(dir, &cwd)? {
+        return Err(UorustError::ForeignOutput(dir.to_path_buf()));
+    }
     let bad = |path: &Path, reason: String| UorustError::Malformed {
         path: path.to_path_buf(),
         reason,
@@ -2748,12 +2750,14 @@ pub(crate) fn sync(
     for k in &outputs {
         let kappas = k.join(KAPPAS);
         if let Ok(text) = std::fs::read_to_string(&kappas) {
-            let table: toml::Table = text.parse().map_err(|e| bad(&kappas, format!("{e}")))?;
+            let table: toml::Table =
+                toml::from_str(&text).map_err(|e| bad(&kappas, format!("{e}")))?;
             measured.get_or_insert_with(toml::Table::new).extend(table);
         }
         let ids = k.join(CLOSURES);
         if let Ok(text) = std::fs::read_to_string(&ids) {
-            let table: toml::Table = text.parse().map_err(|e| bad(&ids, format!("{e}")))?;
+            let table: toml::Table =
+                toml::from_str(&text).map_err(|e| bad(&ids, format!("{e}")))?;
             identified.extend(table);
         }
         all.extend(bundles(k)?);
@@ -2851,7 +2855,7 @@ pub(crate) fn sync(
         let Ok(text) = std::fs::read_to_string(&list) else {
             continue;
         };
-        let doc: toml::Value = text.parse().map_err(|e| bad(&list, format!("{e}")))?;
+        let doc: toml::Value = toml::from_str(&text).map_err(|e| bad(&list, format!("{e}")))?;
         let rows = doc.get("carried").and_then(toml::Value::as_array);
         if rows.is_some_and(|r| !r.is_empty()) {
             carried_results.extend(
@@ -2915,7 +2919,7 @@ pub(crate) fn sync(
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        let table: toml::Table = text.parse().map_err(|e| bad(&path, format!("{e}")))?;
+        let table: toml::Table = toml::from_str(&text).map_err(|e| bad(&path, format!("{e}")))?;
         verified.extend(
             table
                 .get("identity")
@@ -2969,7 +2973,7 @@ pub(crate) fn sync(
         let Ok(text) = std::fs::read_to_string(&refusals) else {
             continue;
         };
-        let doc: toml::Value = text.parse().map_err(|e| bad(&refusals, format!("{e}")))?;
+        let doc: toml::Value = toml::from_str(&text).map_err(|e| bad(&refusals, format!("{e}")))?;
         refused.extend(
             doc.get("refused")
                 .and_then(toml::Value::as_array)
@@ -2984,7 +2988,7 @@ pub(crate) fn sync(
         );
         let timing: toml::Table = std::fs::read_to_string(k.join(TIMING))
             .ok()
-            .and_then(|t| t.parse().ok())
+            .and_then(|t| toml::from_str::<toml::Table>(&t).ok())
             .unwrap_or_default();
         let count = |key: &str| {
             timing
@@ -3039,7 +3043,7 @@ pub(crate) fn sync(
 /// The edition a bundle's package declares in its Cargo manifest.
 fn package_edition(package: &Path) -> Option<String> {
     let text = std::fs::read_to_string(package.join("Cargo.toml")).ok()?;
-    let doc: toml::Value = text.parse().ok()?;
+    let doc: toml::Value = toml::from_str(&text).ok()?;
     doc.get("package")?
         .get("edition")?
         .as_str()
@@ -3776,11 +3780,44 @@ impl Profile {
             .collect()
     }
 
+    /// The functions in scope the base certifies (a row of the function is
+    /// lifted and its κ certified) that the head still has but lifts under
+    /// no κ. A function the head lifts under a new κ was edited, and its
+    /// certificate is owed to an export, so it is not lost; one the head no
+    /// longer has was deleted.
+    fn lost(&self, head: &Register, base: &Register, base_manifest: &Manifest) -> BTreeSet<String> {
+        let certified = base_manifest.kappas();
+        let rooted: BTreeSet<&str> = base
+            .rows
+            .iter()
+            .filter(|(k, r)| {
+                self.in_scope(&r.function)
+                    && certified.contains(*k)
+                    && matches!(r.status, Status::Lifted(_))
+            })
+            .map(|(_, r)| r.function.as_str())
+            .collect();
+        let mut present = BTreeSet::new();
+        let mut lifted = BTreeSet::new();
+        for r in head.rows.values() {
+            present.insert(r.function.as_str());
+            if matches!(r.status, Status::Lifted(_)) {
+                lifted.insert(r.function.as_str());
+            }
+        }
+        rooted
+            .into_iter()
+            .filter(|f| present.contains(f) && !lifted.contains(f))
+            .map(String::from)
+            .collect()
+    }
+
     /// The ratchet over this profile's scope: what is not certified may
-    /// only shrink. Refused when more functions in scope are uncertified
-    /// under the head than under the base, naming each that is uncertified
-    /// under the head and not under the base, with its cause. Returns the
-    /// head's count.
+    /// only shrink. Refused first when a root the base certifies no longer
+    /// lifts at the head (`lost`), however the count moves; then
+    /// when more functions in scope are uncertified under the head than
+    /// under the base, naming each that is uncertified under the head and
+    /// not under the base, with its cause. Returns the head's count.
     pub fn ratchet(
         &self,
         head: &Register,
@@ -3789,6 +3826,19 @@ impl Profile {
         base_manifest: &Manifest,
     ) -> Result<usize, UorustError> {
         let now = self.uncertified(head, head_manifest);
+        let lost = self.lost(head, base, base_manifest);
+        if !lost.is_empty() {
+            // Not a growth an export can repay: the root no longer lifts.
+            let mut rows = vec![format!(
+                "{} certified roots of the parent no longer lift",
+                lost.len()
+            )];
+            rows.extend(lost.iter().map(|f| {
+                let cause = now.get(f).map_or("not lifted", String::as_str);
+                format!("{f}: {cause}")
+            }));
+            return Err(UorustError::Grown(rows));
+        }
         let before = self.uncertified(base, base_manifest);
         if now.len() <= before.len() {
             return Ok(now.len());
@@ -4202,7 +4252,14 @@ mod tests {
             .into_iter()
             .collect(),
         };
-        assert_eq!(Manifest::parse(Path::new("m"), &m.to_text()), Ok(m));
+        let document = m.to_text();
+        assert!(
+            document.starts_with('#'),
+            "the manifest includes a comment header"
+        );
+        assert_eq!(Manifest::parse(Path::new("m"), &document), Ok(m));
+        // A text that is not a TOML document must still be rejected.
+        assert!(Manifest::parse(Path::new("m"), "not a valid = [").is_err());
     }
 
     #[test]
@@ -4426,7 +4483,7 @@ mod tests {
         );
         assert_eq!(resolved.scope, ["meter::"]);
         // What an export records is read back whole, whatever the base.
-        let table: toml::Value = resolved.rows().parse().expect("rows");
+        let table: toml::Value = toml::from_str(&resolved.rows()).expect("rows");
         assert_eq!(
             Profile::parse(&cargo, &table, Profile::default()),
             Ok(resolved)
@@ -4680,6 +4737,113 @@ mod tests {
             cases.ratchet_from(None, &base, &certified, &base, &certified),
             Err(UorustError::Tool(_))
         ));
+    }
+
+    fn certifying(roots: &[(&str, &str)]) -> Manifest {
+        Manifest {
+            roots: roots
+                .iter()
+                .map(|(function, kappa)| Certified {
+                    function: (*function).into(),
+                    kappa: (*kappa).into(),
+                    definition: "d".into(),
+                    package: "meter_certified_d".into(),
+                    source: "s".into(),
+                    certification: "kernel-checked".into(),
+                    closure: None,
+                    edition: None,
+                })
+                .collect(),
+            ..Manifest::default()
+        }
+    }
+
+    // GATE-12: a root lost to residue is not masked by roots gained
+    // elsewhere. The count shrinks (2 uncertified at the base, 1 at the head),
+    // which the count rule alone passes.
+    #[test]
+    fn a_root_that_no_longer_lifts_is_refused_even_when_the_count_shrinks() {
+        let lifted = || Status::Lifted("Behavior::x".into());
+        let base = register(&[
+            ("kf", "meter::f", lifted()),
+            ("kg", "meter::g", lifted()),
+            ("kh", "meter::h", lifted()),
+        ]);
+        let base_manifest = certifying(&[("meter::f", "kf")]);
+        let head = register(&[
+            (
+                "kf2",
+                "meter::f",
+                Status::Residue("form".into(), "x".into()),
+            ),
+            ("kg", "meter::g", lifted()),
+            ("kh", "meter::h", lifted()),
+        ]);
+        let head_manifest = certifying(&[("meter::g", "kg"), ("meter::h", "kh")]);
+        match meter().ratchet(&head, &head_manifest, &base, &base_manifest) {
+            Err(UorustError::Grown(rows)) => assert_eq!(
+                rows,
+                [
+                    "1 certified roots of the parent no longer lift",
+                    "meter::f: residue (form): x"
+                ]
+            ),
+            other => panic!("not refused: {other:?}"),
+        }
+        // Edited, not lost: lifted under a new κ, owed to an export.
+        let edited = register(&[
+            ("kf2", "meter::f", lifted()),
+            ("kg", "meter::g", lifted()),
+            ("kh", "meter::h", lifted()),
+        ]);
+        assert_eq!(
+            meter().ratchet(&edited, &head_manifest, &base, &base_manifest),
+            Ok(1)
+        );
+    }
+
+    // SEC-08: `sync` removes `roots` under its `--dir` only when that
+    // directory is the engine's to write.
+    #[test]
+    fn sync_refuses_a_dir_it_does_not_own() {
+        let dir = std::env::temp_dir().join(format!("uorust-sync-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".git")).expect("checkout");
+        std::fs::create_dir_all(dir.join("roots")).expect("roots");
+        let register = Register::default();
+        let refused = sync(
+            &meter(),
+            &Sync {
+                kept: &dir.join("no-kept"),
+                dir: &dir,
+                register: &register,
+                projection: None,
+                adapters: None,
+                mir: None,
+            },
+            &[],
+            None,
+            "0.4.0",
+        );
+        assert!(
+            matches!(&refused, Err(UorustError::ForeignOutput(d)) if d == &dir),
+            "{:?}",
+            refused.err()
+        );
+        assert!(dir.join("roots").is_dir());
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
+    #[test]
+    fn a_deleted_root_is_not_a_loss() {
+        let lifted = || Status::Lifted("Behavior::x".into());
+        let base = register(&[("kf", "meter::f", lifted()), ("kg", "meter::g", lifted())]);
+        let base_manifest = certifying(&[("meter::f", "kf")]);
+        let head = register(&[("kg", "meter::g", lifted())]);
+        assert_eq!(
+            meter().ratchet(&head, &Manifest::default(), &base, &base_manifest),
+            Ok(1)
+        );
     }
 
     // Step 4, the agreement's export: the roots of a cases export are the

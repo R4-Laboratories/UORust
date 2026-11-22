@@ -107,8 +107,9 @@ fn a_change_reaches_exactly_the_obligations_that_declare_it_and_those_that_need_
     let before = planned(TREE);
     // rustfmt.toml: only the formatting part, and the gate that needs it.
     assert_eq!(reached(&before, &planned(&changed("rustfmt.toml"))), names(&["fmt-check", "vv"]));
-    // deny.toml: only the dependency audit, and the gate.
-    assert_eq!(reached(&before, &planned(&changed("deny.toml"))), names(&["deny", "vv"]));
+    // deny.toml: the dependency audit, the suite whose UE-14 derives the
+    // `cargo deny` control from it, and the gate.
+    assert_eq!(reached(&before, &planned(&changed("deny.toml"))), names(&["deny", "test", "vv"]));
     // The app's sources: the app, the self model that renders from it, the suite that reads it, the gate.
     assert_eq!(reached(&before, &planned(&changed("app/src/Routes.lex.tex"))), names(&["app", "self-model-check", "test", "vv"]));
     // The graph's source: the factory checking itself, here and against

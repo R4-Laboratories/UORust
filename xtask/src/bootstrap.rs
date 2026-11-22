@@ -64,6 +64,22 @@ fn content_matches(bytes: &[u8], expected: &str) -> bool {
     sha256(bytes) == expected
 }
 
+/// The SDK's `/tmp` is a fresh mode-0700 directory on the runner's disk,
+/// removed with the credentials when the step ends. Its space is the disk the
+/// runner has, so no fixed size caps how large a model's build may grow, and
+/// no `/tmp` mount of another kind or size may stand in for it.
+fn private_scratch(bootstrap: &str) -> bool {
+    let lines: Vec<_> = bootstrap.lines().map(str::trim).collect();
+    let tmp_mounts: Vec<_> = lines
+        .iter()
+        .copied()
+        .filter(|line| line.starts_with("--tmpfs /tmp") || line.contains(":/tmp\""))
+        .collect();
+    lines.contains(&"scratch=$(mktemp -d)")
+        && lines.contains(&"trap 'rm -rf \"$docker_config\" \"$scratch\"' EXIT")
+        && tmp_mounts == [r#"--volume "$scratch:/tmp" \"#]
+}
+
 fn docker_credentials_are_confined(devcontainer: &str, bootstrap: &str) -> bool {
     let lines: Vec<_> = bootstrap.lines().map(str::trim).collect();
     let buildx_config: Vec<_> = lines
@@ -103,7 +119,7 @@ fn docker_credentials_are_confined(devcontainer: &str, bootstrap: &str) -> bool 
         && bootstrap.contains("--volume \"$docker_config:/tmp/prismpm-home/.docker:ro\"")
         && !bootstrap.contains("--volume \"$HOME/.docker:/tmp/prismpm-home/.docker:ro\"")
         && buildx_config == [r"--env BUILDX_CONFIG=/tmp/prismpm-buildx \"]
-        && bootstrap.contains("--tmpfs /tmp:rw,exec,nosuid,size=2g")
+        && private_scratch(bootstrap)
         && private_umask
 }
 
@@ -126,9 +142,9 @@ fn policy_boundary_is_canonical(universal: &[&str], project: &[&str], required: 
 /// replace a run: GitHub keeps one pending run per concurrency group, so a
 /// shared main group would silently drop the verdict of a queued commit.
 fn native_coverage_is_complete(bootstrap: &str) -> bool {
-    const TRIGGERS: &str = "on:\n  push:\n    branches: [main]\n    tags: ['**']\n  pull_request:\n  workflow_dispatch:\n\n";
+    const TRIGGERS: &str = "on:\n  push:\n    branches: [main]\n    tags: ['**']\n  pull_request:\n  merge_group:\n  workflow_dispatch:\n\n";
     const BOTH: &str = "[ubuntu-24.04, ubuntu-24.04-arm]";
-    const PULL_REQUEST_AMD64: &str = r#"${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}"#;
+    const PULL_REQUEST_AMD64: &str = r#"${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group') && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}"#;
     const GROUP: &str = "${{ github.event_name == 'pull_request' && format('bootstrap-pr-{0}', github.event.pull_request.number) || format('bootstrap-run-{0}', github.run_id) }}";
     const CANCEL: &str = "${{ github.event_name == 'pull_request' }}";
     let values = |key: &str| {
@@ -355,9 +371,30 @@ fn compare_sdk_inventory(
     Ok(())
 }
 
+/// The action a workflow line uses, in the step form (`uses:`) or the
+/// list-item form (`- uses:`, any whitespace after the dash).
+fn uses_reference(line: &str) -> Option<&str> {
+    let line = line.trim_start();
+    let line = line.strip_prefix('-').map_or(line, str::trim_start);
+    line.strip_prefix("uses:")
+}
+
+/// A workflow input that can change without a commit here: a floating runner
+/// image, a branch reference, or an action not pinned to a full commit.
+fn floats(source: &str) -> bool {
+    source.contains("ubuntu-latest")
+        || source.contains("@main")
+        || source.contains("@master")
+        || source
+            .lines()
+            .any(|line| uses_reference(line).is_some() && !action_reference_is_pinned(line))
+}
+
+/// A line names an action pinned to a full lowercase commit; a line naming no
+/// action is not a pinned one.
 fn action_reference_is_pinned(line: &str) -> bool {
-    let Some(reference) = line.trim().strip_prefix("uses:") else {
-        return true;
+    let Some(reference) = uses_reference(line) else {
+        return false;
     };
     let reference = reference.split('#').next().unwrap_or_default().trim();
     if reference.starts_with("./") {
@@ -467,6 +504,16 @@ pub fn audit_dependency_updates(root: &Path) -> Result<(), Fail> {
 
 /// Validate immutable SDK selection and the independent workflow trust root.
 pub fn audit(root: &Path) -> Result<(), Fail> {
+    audit_with(root, audit_sdk_inventory)
+}
+
+/// [`audit`] with its SDK inventory check given: the check needs the SDK, so a
+/// test runs every other refusal with its own (`compare_sdk_inventory` has
+/// tests of its own).
+fn audit_with(
+    root: &Path,
+    sdk_inventory: fn(&serde_json::Value) -> Result<(), Fail>,
+) -> Result<(), Fail> {
     audit_dependency_updates(root)?;
     if root.join(".github/actions/prismpm").exists() {
         return Err(
@@ -483,7 +530,7 @@ pub fn audit(root: &Path) -> Result<(), Fail> {
     let image = sdk_image(lock_text)
         .filter(|value| immutable_image(value))
         .ok_or("prismpm.lock does not select an immutable lowercase SDK manifest digest")?;
-    audit_sdk_inventory(&lock)?;
+    sdk_inventory(&lock)?;
     let template_lock_bytes = std::fs::read(root.join("template.lock"))
         .map_err(|error| format!("template.lock is required: {error}"))?;
     let template_lock: serde_json::Value = serde_json::from_slice(&template_lock_bytes)?;
@@ -566,13 +613,7 @@ pub fn audit(root: &Path) -> Result<(), Fail> {
             )
             .into());
         }
-        if source.contains("ubuntu-latest")
-            || source.contains("@main")
-            || source.contains("@master")
-            || source
-                .lines()
-                .any(|line| line.trim().starts_with("uses:") && !action_reference_is_pinned(line))
-        {
+        if floats(&source) {
             return Err(format!("{} contains a floating workflow input", path.display()).into());
         }
     }
@@ -646,8 +687,8 @@ pub fn audit(root: &Path) -> Result<(), Fail> {
 #[cfg(test)]
 mod tests {
     use super::{
-        action_reference_is_pinned, content_matches, dependency_updates_are_confined,
-        docker_credentials_are_confined, immutable_image, native_coverage_is_complete,
+        action_reference_is_pinned, audit_with, content_matches, dependency_updates_are_confined,
+        docker_credentials_are_confined, floats, immutable_image, native_coverage_is_complete,
         pipeline_lifecycle_is_complete, policy_boundary_is_canonical, sha256,
         update_preserves_project_content, workflow_history_is_complete, PROJECT_CONTENT_PATHS,
         UNIVERSAL_POLICY_PATHS,
@@ -695,7 +736,7 @@ mod tests {
         // Running both architectures on every event, without concurrency, is
         // stronger than the policy and stays admissible.
         let mut unconditional = bootstrap.replace(
-            r#"${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}"#,
+            r#"${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group') && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}"#,
             "[ubuntu-24.04, ubuntu-24.04-arm]",
         );
         let concurrency = unconditional
@@ -880,6 +921,28 @@ mod tests {
     }
 
     #[test]
+    fn floating_workflow_input_plants_are_rejected() {
+        let pin = "11bd71901bbe5b1630ceea73d27597364c9af683";
+        for step in [
+            "      - uses: ",
+            "      -  uses: ",
+            "      -\tuses: ",
+            "        uses: ",
+        ] {
+            let floating = format!("jobs:\n  a:\n    steps:\n{step}actions/checkout@v4\n");
+            assert!(floats(&floating), "{step:?} with a tag must float");
+            let pinned = format!("jobs:\n  a:\n    steps:\n{step}actions/checkout@{pin}\n");
+            assert!(
+                !floats(&pinned),
+                "{step:?} with a full commit must not float"
+            );
+        }
+        assert!(!action_reference_is_pinned(
+            "        with: {} # prismpm-action-input"
+        ));
+    }
+
+    #[test]
     fn shallow_checkout_plant_is_rejected() {
         let workflow = include_str!("../../.github/workflows/prismpm.yml");
         assert!(workflow_history_is_complete(workflow));
@@ -952,8 +1015,10 @@ mod tests {
           "mounts":["source=${localEnv:HOME}/.docker/config.json,target=/home/vscode/.docker/config.json,type=bind,readonly"]
         }"#;
         let bootstrap = r#"--volume "$docker_config:/tmp/prismpm-home/.docker:ro"
+scratch=$(mktemp -d)
+trap 'rm -rf "$docker_config" "$scratch"' EXIT
 --env BUILDX_CONFIG=/tmp/prismpm-buildx \
---tmpfs /tmp:rw,exec,nosuid,size=2g
+--volume "$scratch:/tmp" \
 "$image" bash -c '
 umask 077
 docker buildx version
@@ -1002,7 +1067,20 @@ docker buildx version
                 "--env BUILDX_CONFIG=/tmp/prismpm-buildx",
                 "--env BUILDX_CONFIG=/tmp/prismpm-home/buildx",
             ),
-            bootstrap.replace("--tmpfs /tmp:rw,exec,nosuid,size=2g", ""),
+            bootstrap.replace("--volume \"$scratch:/tmp\" \\\n", ""),
+            bootstrap.replace(
+                "--volume \"$scratch:/tmp\"",
+                "--tmpfs /tmp:rw,exec,nosuid,size=2g",
+            ),
+            bootstrap.replace(
+                "--volume \"$scratch:/tmp\" \\\n",
+                "--volume \"$scratch:/tmp\" \\\n--tmpfs /tmp:rw,exec,nosuid,size=2g \\\n",
+            ),
+            bootstrap.replace("scratch=$(mktemp -d)", "scratch=/tmp/shared"),
+            bootstrap.replace(
+                "trap 'rm -rf \"$docker_config\" \"$scratch\"' EXIT",
+                "trap 'rm -rf \"$docker_config\"' EXIT",
+            ),
             bootstrap.replace("umask 077", "umask 022"),
             format!("{bootstrap}\n--env BUILDX_CONFIG=/tmp/other \\\n"),
         ] {
@@ -1092,5 +1170,276 @@ docker buildx version
             "needs: [resolve-sdk, promote, deploy, verify-deployment, conformance]",
             "needs: [resolve-sdk, promote, deploy, verify-deployment]"
         )));
+    }
+
+    /// A scratch copy of the files `audit` reads, removed when dropped.
+    struct Scratch(std::path::PathBuf);
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).expect("scratch dir");
+        for entry in std::fs::read_dir(from).expect("readable dir") {
+            let path = entry.expect("entry").path();
+            let target = to.join(path.file_name().expect("a name"));
+            if path.is_dir() {
+                copy_tree(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).expect("copied");
+            }
+        }
+    }
+
+    /// This repository's `.github/`, `.devcontainer/`, locks, contract and
+    /// policy files, copied to a scratch root.
+    fn scratch() -> Scratch {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("bootstrap-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let real = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the repository root");
+        for dir in [".github", ".devcontainer"] {
+            copy_tree(&real.join(dir), &root.join(dir));
+        }
+        for file in UNIVERSAL_POLICY_PATHS.iter().filter(|p| !p.contains('/')) {
+            std::fs::copy(real.join(file), root.join(file)).expect("policy file");
+        }
+        Scratch(root)
+    }
+
+    fn json(root: &std::path::Path, file: &str) -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(root.join(file)).expect("readable")).expect("JSON")
+    }
+
+    fn write_json(root: &std::path::Path, file: &str, value: &serde_json::Value) {
+        std::fs::write(root.join(file), serde_json::to_vec(value).expect("JSON")).expect("written");
+    }
+
+    /// Record every policy file's digest, the contract's and the tree's in
+    /// `template.lock`, as a reviewed template update would.
+    fn relock(root: &std::path::Path) {
+        let mut lock = json(root, "template.lock");
+        lock["contract_digest"] =
+            sha256(&std::fs::read(root.join("template-contract.json")).expect("contract")).into();
+        for row in lock["policy_files"].as_array_mut().expect("rows") {
+            let path = row["path"].as_str().expect("a path").to_owned();
+            row["sha256"] = sha256(&std::fs::read(root.join(path)).expect("policy file")).into();
+        }
+        let tree = serde_json::to_vec(&lock["policy_files"]).expect("JSON");
+        lock["policy_tree_sha256"] = sha256(&tree).into();
+        write_json(root, "template.lock", &lock);
+    }
+
+    fn edit(root: &std::path::Path, file: &str, from: &str, to: &str) {
+        let text = std::fs::read_to_string(root.join(file)).expect("readable");
+        assert!(text.contains(from), "{file} lacks {from:?}");
+        std::fs::write(root.join(file), text.replacen(from, to, 1)).expect("written");
+    }
+
+    fn no_inventory(_: &serde_json::Value) -> Result<(), super::Fail> {
+        Ok(())
+    }
+
+    /// A planted defect: what it is, how it is planted, and the words of the
+    /// refusal it must meet.
+    type Plant = (&'static str, fn(&std::path::Path), &'static str);
+
+    /// Every refusal of `audit`, planted once in a scratch copy of this
+    /// repository's trust root and met by its words. The SDK inventory check
+    /// is replaced, because it needs the SDK; `compare_sdk_inventory` has its
+    /// own tests above.
+    #[test]
+    fn audit_with_refuses_each_planted_defect() {
+        let control = scratch();
+        audit_with(&control.0, no_inventory).expect("the copied trust root passes");
+        let plants: [Plant; 19] = [
+            (
+                "copied wrapper",
+                |r| std::fs::create_dir_all(r.join(".github/actions/prismpm")).expect("dir"),
+                "must consume the shared PrismPM action",
+            ),
+            (
+                "no SDK lock",
+                |r| std::fs::remove_file(r.join("prismpm.lock")).expect("removed"),
+                "prismpm.lock is required",
+            ),
+            (
+                "SDK lock not canonical",
+                |r| edit(r, "prismpm.lock", "{", "{ "),
+                "prismpm.lock is not canonical JSON",
+            ),
+            (
+                "mutable SDK image",
+                |r| {
+                    let mut l = json(r, "prismpm.lock");
+                    l["sdk_image"] = "ghcr.io/x/sdk:latest".into();
+                    write_json(r, "prismpm.lock", &l)
+                },
+                "does not select an immutable lowercase SDK manifest digest",
+            ),
+            (
+                "no template lock",
+                |r| std::fs::remove_file(r.join("template.lock")).expect("removed"),
+                "template.lock is required",
+            ),
+            (
+                "template lock not canonical",
+                |r| edit(r, "template.lock", "{", "{ "),
+                "template.lock is not canonical JSON",
+            ),
+            (
+                "mutable template revision",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["template_revision"] = "main".into();
+                    write_json(r, "template.lock", &l)
+                },
+                "template.lock identity is stale or mutable",
+            ),
+            (
+                "contract not canonical",
+                |r| edit(r, "template-contract.json", "{", "{ "),
+                "template-contract.json is not canonical JSON",
+            ),
+            (
+                "contract version",
+                |r| {
+                    let mut c = json(r, "template-contract.json");
+                    c["version"] = "2.0.0".into();
+                    write_json(r, "template-contract.json", &c)
+                },
+                "schema or version is unsupported",
+            ),
+            (
+                "stale contract digest",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["contract_digest"] = format!("sha256:{}", "0".repeat(64)).into();
+                    write_json(r, "template.lock", &l)
+                },
+                "template.lock contract digest is stale",
+            ),
+            (
+                "policy drift",
+                |r| std::fs::write(r.join("AGENTS.md"), "changed\n").expect("written"),
+                "universal policy drift: AGENTS.md",
+            ),
+            (
+                "open policy row",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["policy_files"][0]["extra"] = 1.into();
+                    write_json(r, "template.lock", &l)
+                },
+                "policy_files row is not closed",
+            ),
+            (
+                "unclosed policy files",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["policy_files"].as_array_mut().expect("rows").pop();
+                    write_json(r, "template.lock", &l)
+                },
+                "does not close the universal policy paths",
+            ),
+            (
+                "stale tree digest",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["policy_tree_sha256"] = format!("sha256:{}", "0".repeat(64)).into();
+                    write_json(r, "template.lock", &l)
+                },
+                "template.lock policy tree digest is stale",
+            ),
+            (
+                "devcontainer builds",
+                |r| {
+                    let mut d = json(r, ".devcontainer/devcontainer.json");
+                    d["build"] = serde_json::json!({});
+                    write_json(r, ".devcontainer/devcontainer.json", &d);
+                    relock(r)
+                },
+                "the devcontainer is not a direct use of the locked SDK image",
+            ),
+            (
+                "target trigger",
+                |r| {
+                    let p = r.join(".github/workflows/bootstrap.yml");
+                    let s = std::fs::read_to_string(&p).expect("readable");
+                    std::fs::write(&p, format!("{s}# pull_request_target\n")).expect("written");
+                    relock(r)
+                },
+                "bootstrap.yml is not a read-only pull-request trust root",
+            ),
+            (
+                "shallow checkout",
+                |r| {
+                    std::fs::write(
+                        r.join(".github/workflows/zz.yml"),
+                        format!(
+                            "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@{}\n",
+                            "a".repeat(40)
+                        ),
+                    )
+                    .expect("written")
+                },
+                "omits complete history",
+            ),
+            (
+                "floating runner",
+                |r| {
+                    std::fs::write(
+                        r.join(".github/workflows/zz.yml"),
+                        "jobs:\n  a:\n    runs-on: ubuntu-latest\n",
+                    )
+                    .expect("written")
+                },
+                "contains a floating workflow input",
+            ),
+            (
+                "unpinned shared action",
+                |r| {
+                    let p = r.join(".github/workflows/prismpm.yml");
+                    let s = std::fs::read_to_string(&p).expect("readable");
+                    std::fs::write(&p, s.replace("# prismpm-action-input", "# input"))
+                        .expect("written")
+                },
+                "does not use a full-commit-pinned shared PrismPM action",
+            ),
+        ];
+        for (what, plant, want) in plants {
+            let root = scratch();
+            plant(&root.0);
+            let error = audit_with(&root.0, no_inventory)
+                .expect_err(what)
+                .to_string();
+            assert!(error.contains(want), "{what}: want `{want}`, got `{error}`");
+        }
+    }
+
+    /// The template-update workflow keeps project-owned inputs: a loop over
+    /// other paths is refused.
+    #[test]
+    fn audit_with_refuses_a_project_overwrite() {
+        let root = scratch();
+        edit(
+            &root.0,
+            ".github/workflows/template-update.yml",
+            "for path in ",
+            "for item in ",
+        );
+        let error = audit_with(&root.0, no_inventory)
+            .expect_err("overwrite")
+            .to_string();
+        assert!(
+            error.contains("template updates overwrite project-owned inputs"),
+            "{error}"
+        );
     }
 }

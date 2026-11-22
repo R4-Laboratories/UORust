@@ -1464,4 +1464,49 @@ error[E0603]: module `rt` is private
             vec!["(u64, i16, i16)"]
         );
     }
+
+    /// The committed `tests/fixtures/layouts/sample.json`, as the dump
+    /// step keeps it beside the dumps, reads back to the layouts it holds,
+    /// and writes back, as `run` writes it, to its own bytes.
+    #[test]
+    fn a_kept_layout_file_round_trips_byte_for_byte() {
+        let sample = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/layouts/sample.json");
+        let text = std::fs::read_to_string(&sample).expect("the sample");
+        let dir = std::env::temp_dir().join(format!("uorust-layouts-trip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        std::fs::write(dir.join(FILE), &text).expect("kept");
+        let kept = load(&dir).expect("the sample loads");
+        let json = serde_json::to_string(&kept).expect("written");
+        assert_eq!(json, text.trim_end());
+        std::fs::write(dir.join(FILE), &json).expect("written again");
+        let again = load(&dir).expect("reads again");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(again.layouts, kept.layouts);
+        assert_eq!(again.names, kept.names);
+        let index = Index::new(kept);
+        let (ty, option) = index.get("Option<bool>").expect("by its trimmed name");
+        assert_eq!(ty, "option::Option<bool>");
+        assert_eq!(
+            option.tag.as_ref().map(|t| t.encoding.clone()),
+            Some(Encoding::Niche {
+                untagged: 1,
+                first: 0,
+                last: 0,
+                start: 2,
+            })
+        );
+        assert_eq!(
+            index.get("&u8").and_then(|(_, l)| l.scalar.clone()),
+            Some(Scalar {
+                prim: Prim::Pointer,
+                start: 1,
+                end: u128::from(u64::MAX),
+            })
+        );
+        assert!(index
+            .get("convert::Infallible")
+            .is_some_and(|(_, l)| l.uninhabited));
+    }
 }

@@ -6,6 +6,12 @@
 **/.lexlean/
 **/.lake/
 
+# Cached app proof is untrusted until checked against exact inputs.
+/.prism-proof/
+/.prism-proof.new/
+/.prism-proof.old/
+/.prism-proof.log
+
 # Editor and OS noise.
 .DS_Store
 *.swp

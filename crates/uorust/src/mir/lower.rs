@@ -8655,4 +8655,686 @@ mod tests {
             Ok(Ty::Outcome(Box::new(Ty::Bool), Box::new(Ty::Nat(Some(8)))))
         );
     }
+
+    // MIR lowering pins (TEST-03): each case is a real dump, lowered by
+    // `lower`, and its test asserts the fragment the arm emits or its exact
+    // residue.
+    //
+    // The texts below are rustc 1.97.1's (the pinned toolchain) dumps of two
+    // scratch crates, one function per item, made in the SDK image with
+    // `mir::FLAGS`' dump flags:
+    //
+    //   RUSTC_BOOTSTRAP=1 rustc --edition 2021 --crate-type lib
+    //     --crate-name <pins|ipins> -Ztrim-diagnostic-paths=no
+    //     -Zdump-mir=ElaborateBoxDerefs -Coverflow-checks=on
+    //     -Cdebug-assertions=off --emit=mir -Zdump-mir-dir=<dir> <file>
+    //
+    // and read from `<dir>/<crate>.<fn>.2-2-009.ElaborateBoxDerefs.before.mir`.
+    // `pins` holds the plain functions each constant names. `ipins` opens
+    // with `#![feature(intrinsics, rustc_attrs)]` and a module `intrinsics`
+    // that declares, as core's `intrinsics/mod.rs` does, each intrinsic
+    // `#[rustc_intrinsic]` without a body (`INTRINSICS` below), so that its
+    // calls print as core's own bodies print them: `intrinsics::ctpop::<u32>`.
+    // No `core` dump in `tests/fixtures/core/mir` calls an integer
+    // intrinsic or an arithmetic operator.
+
+    /// `pins`'s `pub fn add(a: u32, b: u32) -> u32 { a + b }`, dumped as above.
+    const ADD: &str = "// MIR for `add` before ElaborateBoxDerefs
+
+fn add(_1: u32, _2: u32) -> u32 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: (u32, bool);
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _5 = AddWithOverflow(copy _3, copy _4);
+        assert(!move (_5.1: bool), \"attempt to compute `{} + {}`, which would overflow\", move _3, move _4) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = move (_5.0: u32);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn deref(r: &u32) -> u32 { *r }`, dumped as above.
+    const DEREF: &str = "// MIR for `deref` before ElaborateBoxDerefs
+
+fn deref(_1: &u32) -> u32 {
+    debug r => _1;
+    let mut _0: u32;
+
+    bb0: {
+        _0 = copy (*_1);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn field(p: (u8, u16)) -> u16 { p.1 }`, dumped as above.
+    const FIELD: &str = "// MIR for `field` before ElaborateBoxDerefs
+
+fn field(_1: (u8, u16)) -> u16 {
+    debug p => _1;
+    let mut _0: u16;
+
+    bb0: {
+        _0 = copy (_1.1: u16);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn index(a: [u8; 4], i: usize) -> u8 { a[i] }`, dumped as above.
+    const INDEX: &str = "// MIR for `index` before ElaborateBoxDerefs
+
+fn index(_1: [u8; 4], _2: usize) -> u8 {
+    debug a => _1;
+    debug i => _2;
+    let mut _0: u8;
+    let _3: usize;
+    let mut _4: bool;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _2;
+        _4 = Lt(copy _3, const 4_usize);
+        assert(move _4, \"index out of bounds: the length is {} but the index is {}\", const 4_usize, copy _3) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = copy _1[_3];
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn lt_signed(a: i32, b: i32) -> bool { a < b }`, dumped as above.
+    const LT_SIGNED: &str = "// MIR for `lt_signed` before ElaborateBoxDerefs
+
+fn lt_signed(_1: i32, _2: i32) -> bool {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: bool;
+    let mut _3: i32;
+    let mut _4: i32;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _0 = Lt(move _3, move _4);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn lt_unsigned(a: u32, b: u32) -> bool { a < b }`, dumped as above.
+    const LT_UNSIGNED: &str = "// MIR for `lt_unsigned` before ElaborateBoxDerefs
+
+fn lt_unsigned(_1: u32, _2: u32) -> bool {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: bool;
+    let mut _3: u32;
+    let mut _4: u32;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _0 = Lt(move _3, move _4);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn mul(a: u32, b: u32) -> u32 { a * b }`, dumped as above.
+    const MUL: &str = "// MIR for `mul` before ElaborateBoxDerefs
+
+fn mul(_1: u32, _2: u32) -> u32 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: (u32, bool);
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _5 = MulWithOverflow(copy _3, copy _4);
+        assert(!move (_5.1: bool), \"attempt to compute `{} * {}`, which would overflow\", move _3, move _4) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = move (_5.0: u32);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn shl(a: u32, b: u32) -> u32 { a << b }`, dumped as above.
+    const SHL: &str = "// MIR for `shl` before ElaborateBoxDerefs
+
+fn shl(_1: u32, _2: u32) -> u32 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: bool;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _5 = Lt(copy _4, const 32_u32);
+        assert(move _5, \"attempt to shift left by `{}`, which would overflow\", copy _4) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = Shl(move _3, move _4);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn shr(a: u32, b: u32) -> u32 { a >> b }`, dumped as above.
+    const SHR: &str = "// MIR for `shr` before ElaborateBoxDerefs
+
+fn shr(_1: u32, _2: u32) -> u32 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: bool;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _5 = Lt(copy _4, const 32_u32);
+        assert(move _5, \"attempt to shift right by `{}`, which would overflow\", copy _4) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = Shr(move _3, move _4);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `pins`'s `pub fn sub(a: u32, b: u32) -> u32 { a - b }`, dumped as above.
+    const SUB: &str = "// MIR for `sub` before ElaborateBoxDerefs
+
+fn sub(_1: u32, _2: u32) -> u32 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: (u32, bool);
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _5 = SubWithOverflow(copy _3, copy _4);
+        assert(!move (_5.1: bool), \"attempt to compute `{} - {}`, which would overflow\", move _3, move _4) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = move (_5.0: u32);
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `ipins`'s `pub fn count_ones(x: u32) -> u32 { intrinsics::ctpop(x) }`, dumped as above.
+    const COUNT_ONES: &str = "// MIR for `count_ones` before ElaborateBoxDerefs
+
+fn count_ones(_1: u32) -> u32 {
+    debug x => _1;
+    let mut _0: u32;
+    let mut _2: u32;
+
+    bb0: {
+        StorageLive(_2);
+        _2 = copy _1;
+        _0 = intrinsics::ctpop::<u32>(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_2);
+        return;
+    }
+}
+";
+
+    /// `ipins`'s `pub fn leading_zeros(x: u32) -> u32 { intrinsics::ctlz(x) }`, dumped as above.
+    const LEADING_ZEROS: &str = "// MIR for `leading_zeros` before ElaborateBoxDerefs
+
+fn leading_zeros(_1: u32) -> u32 {
+    debug x => _1;
+    let mut _0: u32;
+    let mut _2: u32;
+
+    bb0: {
+        StorageLive(_2);
+        _2 = copy _1;
+        _0 = intrinsics::ctlz::<u32>(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_2);
+        return;
+    }
+}
+";
+
+    /// `ipins`'s `pub fn rotate_left(x: u32, n: u32) -> u32 { intrinsics::rotate_left(x, n) }`, dumped as above.
+    const ROTATE_LEFT: &str = "// MIR for `rotate_left` before ElaborateBoxDerefs
+
+fn rotate_left(_1: u32, _2: u32) -> u32 {
+    debug x => _1;
+    debug n => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _0 = intrinsics::rotate_left::<u32>(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `ipins`'s `pub fn swap_bytes(x: u32) -> u32 { intrinsics::bswap(x) }`, dumped as above.
+    const SWAP_BYTES: &str = "// MIR for `swap_bytes` before ElaborateBoxDerefs
+
+fn swap_bytes(_1: u32) -> u32 {
+    debug x => _1;
+    let mut _0: u32;
+    let mut _2: u32;
+
+    bb0: {
+        StorageLive(_2);
+        _2 = copy _1;
+        _0 = intrinsics::bswap::<u32>(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_2);
+        return;
+    }
+}
+";
+
+    /// `ipins`'s `pub fn trailing_zeros(x: u32) -> u32 { intrinsics::cttz(x) }`, dumped as above.
+    const TRAILING_ZEROS: &str = "// MIR for `trailing_zeros` before ElaborateBoxDerefs
+
+fn trailing_zeros(_1: u32) -> u32 {
+    debug x => _1;
+    let mut _0: u32;
+    let mut _2: u32;
+
+    bb0: {
+        StorageLive(_2);
+        _2 = copy _1;
+        _0 = intrinsics::cttz::<u32>(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_2);
+        return;
+    }
+}
+";
+
+    /// `ipins`'s `pub unsafe fn unchecked_add(x: u32, y: u32) -> u32 { unsafe { intrinsics::unchecked_add(x, y) } }`, dumped as above.
+    const UNCHECKED_ADD: &str = "// MIR for `unchecked_add` before ElaborateBoxDerefs
+
+fn unchecked_add(_1: u32, _2: u32) -> u32 {
+    debug x => _1;
+    debug y => _2;
+    let mut _0: u32;
+    let mut _3: u32;
+    let mut _4: u32;
+
+    bb0: {
+        StorageLive(_3);
+        _3 = copy _1;
+        StorageLive(_4);
+        _4 = copy _2;
+        _0 = intrinsics::unchecked_add::<u32>(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_4);
+        StorageDead(_3);
+        return;
+    }
+}
+";
+
+    /// `ipins`' `intrinsics` module, planted as core's
+    /// `library/core/src/intrinsics/mod.rs`: the declarations core makes of
+    /// these intrinsics, without a body.
+    const INTRINSICS: &str = "#[rustc_intrinsic]\npub const fn ctpop<T: Copy>(x: T) -> u32;\n#[rustc_intrinsic]\npub const fn ctlz<T: Copy>(x: T) -> u32;\n#[rustc_intrinsic]\npub const fn cttz<T: Copy>(x: T) -> u32;\n#[rustc_intrinsic]\npub const fn bswap<T: Copy>(x: T) -> T;\n#[rustc_intrinsic]\npub const fn rotate_left<T: Copy>(x: T, shift: u32) -> T;\n#[rustc_intrinsic]\npub const unsafe fn unchecked_add<T: Copy>(x: T, y: T) -> T;\n";
+
+    /// The one body of `text` lowered in crate `krate`, at one 64-bit
+    /// target and no data layout, against `core` where given: its
+    /// definitions as LexLean, or its residue.
+    fn lowered_in(
+        text: &str,
+        krate: &str,
+        core: Option<&super::super::link::CoreLink>,
+    ) -> Lift<String> {
+        let mut read = super::super::parse::bodies(text);
+        assert_eq!(read.len(), 1, "one body");
+        let body = read.remove(0);
+        let types = Types::default();
+        let widths = vec![(64, vec!["x86_64-unknown-linux-gnu".to_string()])];
+        let callees = BTreeMap::new();
+        let none = BTreeSet::new();
+        let consts = BTreeMap::new();
+        let closures = BTreeMap::new();
+        let name = crate::lex::camel(&[krate, body.path.as_str()]);
+        let active = [name.clone()];
+        let cx = Cx {
+            types: &types,
+            widths: &widths,
+            callees: &callees,
+            krate: krate.to_string(),
+            taken: &none,
+            explicit: &none,
+            limit: crate::project::MAX_FILE_BYTES,
+            consts: &consts,
+            closures: &closures,
+            active: &active,
+            core,
+            layouts: &[],
+            backward: false,
+        };
+        lower(&cx, &body, &name).map(|l| {
+            l.aux
+                .values()
+                .chain(&l.decls)
+                .map(crate::lex::render_decl)
+                .collect()
+        })
+    }
+
+    /// `text` lowered as the workspace path lowers it: no core in scope.
+    fn lowered(text: &str) -> Lift<String> {
+        lowered_in(text, "pins", None)
+    }
+
+    /// `text` lowered in core's scope, against a link whose declarations
+    /// are [`INTRINSICS`] planted under a scratch root.
+    fn lowered_in_core(text: &str) -> Lift<String> {
+        let root = std::env::temp_dir().join(format!(
+            "uorust-intrinsics-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let file = root.join("library/core/src/intrinsics/mod.rs");
+        std::fs::create_dir_all(file.parent().expect("a parent")).expect("creates");
+        std::fs::write(&file, INTRINSICS).expect("writes");
+        let link = super::super::link::CoreLink::new(
+            super::super::core::core_decls(&root),
+            &root,
+            std::iter::empty::<(&str, &String)>(),
+        );
+        let _ = std::fs::remove_dir_all(&root);
+        lowered_in(text, "core", Some(&link))
+    }
+
+    /// The text of `text`'s lowering, which must lower.
+    fn lowers(text: &str) -> String {
+        lowered(text).unwrap_or_else(|r| panic!("lowers, not {r:?}"))
+    }
+
+    /// The text of `text`'s lowering in core's scope, which must lower.
+    fn lowers_in_core(text: &str) -> String {
+        lowered_in_core(text).unwrap_or_else(|r| panic!("lowers in core, not {r:?}"))
+    }
+
+    /// Each of `fragments` is in `text`.
+    fn has(text: &str, fragments: &[&str]) {
+        for f in fragments {
+            assert!(text.contains(f), "{f} not in {text}");
+        }
+    }
+
+    #[test]
+    fn checked_add_sub_and_mul_lower_with_their_overflow_theorems() {
+        has(
+            &lowers(ADD),
+            &[
+                "statement: ((a <= 4294967295) -> ((b <= 4294967295) -> ((4294967295 <? (a + b)) = false)))",
+                "definition{name: pinsAdd, parameters: [a : Nat, b : Nat], result: Nat, body: (a + b)}",
+            ],
+        );
+        has(
+            &lowers(SUB),
+            &[
+                "statement: ((a <= 4294967295) -> ((b <= 4294967295) -> ((a <? b) = false)))",
+                "body: (prim subtract a b : Nat)",
+            ],
+        );
+        has(
+            &lowers(MUL),
+            &[
+                "((4294967295 <? (prim multiply a b : Nat)) = false)",
+                "body: (prim multiply a b : Nat)",
+            ],
+        );
+    }
+
+    #[test]
+    fn shifts_lower_through_a_power_of_two_under_their_bound() {
+        let shl = lowers(SHL);
+        has(
+            &shl,
+            &[
+                "name: mirPowTwo",
+                "statement: ((b <= 4294967295) -> ((b <? 32) = true))",
+                "body: (prim remainder (prim multiply a (mirPowTwo b) : Nat) 4294967296 0 : Nat)",
+            ],
+        );
+        has(
+            &lowers(SHR),
+            &[
+                "statement: ((b <= 4294967295) -> ((b <? 32) = true))",
+                "body: (prim quotient a (mirPowTwo b) 0 : Nat)",
+            ],
+        );
+    }
+
+    #[test]
+    fn comparisons_lower_by_signedness() {
+        assert_eq!(
+            lowers(LT_UNSIGNED),
+            "definition{name: pinsLtUnsigned, parameters: [a : Nat, b : Nat], result: Bool, body: (a <? b)}"
+        );
+        // A signed bit pattern orders by its sign bit first.
+        has(
+            &lowers(LT_SIGNED),
+            &["body: ((((not (2147483648 <=? a)) && (b <? 2147483648)) && (a <? b)) || ((2147483648 <=? a) && ((b <? 2147483648) || (a <? b))))"],
+        );
+    }
+
+    #[test]
+    fn a_deref_of_a_reference_is_its_value() {
+        assert_eq!(
+            lowers(DEREF),
+            "definition{name: pinsDeref, parameters: [r : Nat], result: Nat, body: r}"
+        );
+    }
+
+    #[test]
+    fn a_field_projection_is_the_tuples_item() {
+        assert_eq!(
+            lowers(FIELD),
+            "definition{name: pinsField, parameters: [p : TupleNatNat], result: Nat, body: (project p item1)}"
+        );
+    }
+
+    #[test]
+    fn an_array_index_reads_under_its_bounds_theorem() {
+        has(
+            &lowers(INDEX),
+            &[
+                "name: mirIndexNat",
+                "body: (match (prim index items index : (Option Nat))",
+                "statement: ((i <? 4) = true)",
+                "body: (mirIndexNat a i)",
+            ],
+        );
+    }
+
+    #[test]
+    fn ctpop_is_the_count_of_ones() {
+        has(
+            &lowers_in_core(COUNT_ONES),
+            &[
+                "body: (if (x =? 0) then 0 else ((prim remainder x 2 0 : Nat) + (mirCountOnes (prim quotient x 2 0 : Nat))))",
+                "definition{name: coreCountOnes, parameters: [x : Nat], result: Nat, body: (mirCountOnes x)}",
+            ],
+        );
+    }
+
+    #[test]
+    fn ctlz_is_the_width_less_the_bit_length() {
+        has(
+            &lowers_in_core(LEADING_ZEROS),
+            &[
+                "name: mirBitLength",
+                "body: (prim subtract 32 (mirBitLength x) : Nat)",
+            ],
+        );
+    }
+
+    #[test]
+    fn cttz_of_zero_is_the_width() {
+        has(
+            &lowers_in_core(TRAILING_ZEROS),
+            &[
+                "name: mirTrailingZeros",
+                "body: (if (x =? 0) then 32 else (mirTrailingZeros x))",
+            ],
+        );
+    }
+
+    #[test]
+    fn bswap_moves_each_byte_to_its_mirror() {
+        has(
+            &lowers_in_core(SWAP_BYTES),
+            &[
+                "(prim multiply (prim remainder x 256 0 : Nat) 16777216 : Nat)",
+                "(prim remainder (prim quotient x 16777216 0 : Nat) 256 0 : Nat)",
+            ],
+        );
+    }
+
+    #[test]
+    fn rotate_left_takes_its_amount_modulo_the_width() {
+        has(
+            &lowers_in_core(ROTATE_LEFT),
+            &["body: ((prim remainder (prim multiply x (mirPowTwo (prim remainder n 32 0 : Nat)) : Nat) 4294967296 0 : Nat) + (prim quotient x (mirPowTwo (prim subtract 32 (prim remainder n 32 0 : Nat) : Nat)) 0 : Nat))"],
+        );
+    }
+
+    #[test]
+    fn unchecked_add_has_cores_precondition_as_a_theorem() {
+        has(
+            &lowers_in_core(UNCHECKED_ADD),
+            &[
+                "statement: ((x <= 4294967295) -> ((y <= 4294967295) -> (((x + y) <=? 4294967295) = true)))",
+                "definition{name: coreUncheckedAdd, parameters: [x : Nat, y : Nat], result: Nat, body: (x + y)}",
+            ],
+        );
+    }
+
+    #[test]
+    fn an_intrinsic_call_outside_cores_scope_is_a_call_residue() {
+        for (text, name) in [
+            (COUNT_ONES, "ctpop"),
+            (LEADING_ZEROS, "ctlz"),
+            (TRAILING_ZEROS, "cttz"),
+            (SWAP_BYTES, "bswap"),
+            (ROTATE_LEFT, "rotate_left"),
+            (UNCHECKED_ADD, "unchecked_add"),
+        ] {
+            assert_eq!(
+                lowered(text),
+                Err(Residue::Mir(format!(
+                    "TerminatorKind::Call: intrinsics::{name}"
+                )))
+            );
+        }
+    }
+
+    #[test]
+    fn a_kind_kept_as_text_lowers_from_its_text_or_names_its_kind() {
+        use super::super::ir::ir_tests::{PAUSE, TAIL, ZEROS};
+        // A repeat the lowering reads from its text: the list of its copies.
+        has(
+            &lowers(ZEROS),
+            &[
+                "result: (List Nat),",
+                "body: (cons 0 (cons 0 (cons 0 (cons 0 (nil Nat)))))",
+            ],
+        );
+        assert_eq!(
+            lowered(TAIL),
+            Err(Residue::Mir("TerminatorKind::TailCall".to_string()))
+        );
+        assert_eq!(
+            lowered(PAUSE),
+            Err(Residue::Mir("TerminatorKind::InlineAsm".to_string()))
+        );
+    }
 }

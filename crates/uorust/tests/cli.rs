@@ -518,6 +518,10 @@ fn layouts_of_no_aggregate_ask_for_nothing_ue_19() {
     assert!(out.status.success(), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stderr).contains("layouts: 0 types laid out"));
     assert_eq!(
+        std::fs::read(mir.join("layouts.json")).expect("the layout file"),
+        b"{\"layouts\":{},\"names\":{}}"
+    );
+    assert_eq!(
         uorust::layouts::run("core", &mir, &copy, "true").expect("again"),
         0
     );
@@ -539,4 +543,106 @@ fn the_hooks_retest_a_patch_unless_main_moved_disjointly() {
         .expect("python3");
     assert!(run.status.success(), "{run:?}");
     assert!(String::from_utf8_lossy(&run.stdout).contains("the disjointness rule holds"));
+}
+
+/// SEC-07: `merge --crate` with a version refuses a spec that could name a
+/// path, instead of merging it under a library scope.
+#[test]
+fn merge_refuses_a_bad_registry_spec() {
+    let dir = std::env::temp_dir().join(format!("uorust-merge-{}", std::process::id()));
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_uorust"))
+        .args(["merge", "--crate", "serde@../x", "--shards"])
+        .arg(dir.join("shards"))
+        .arg("--register")
+        .arg(dir.join("register"))
+        .output()
+        .expect("uorust runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("`serde@../x` is not a crates.io name and version"),
+        "{stderr}"
+    );
+}
+
+/// Every refusal the binary ends in is printed after `uorust: ` on stderr,
+/// and nothing on stdout.
+#[test]
+fn an_error_is_printed_after_the_uorust_prefix() {
+    let dir = std::env::temp_dir().join(format!("uorust-cli-prefix-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    let run = uorust(&["bridge", "--project", dir.to_str().expect("utf-8")]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!run.status.success());
+    assert!(run.stdout.is_empty(), "{run:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&run.stderr),
+        format!(
+            "uorust: {}: No such file or directory (os error 2)\n",
+            dir.join("bridge.json").display()
+        )
+    );
+}
+
+/// A `--link` that is not `<crate>=<dumps>` is refused, by its text, before
+/// anything is embedded.
+#[test]
+fn a_malformed_link_is_refused_by_its_text() {
+    let out = std::env::temp_dir().join(format!("uorust-cli-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let run = uorust(&[
+        "embed",
+        "--crate",
+        "core",
+        "--mir",
+        "tests/fixtures/core/mir",
+        "--library",
+        "tests/fixtures/core/library",
+        "--out",
+        out.to_str().expect("utf-8"),
+        "--link",
+        "alloc",
+    ]);
+    assert!(!run.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&run.stderr),
+        "uorust: --link alloc: not <crate>=<dumps>\n"
+    );
+    assert!(!out.exists(), "nothing is embedded");
+}
+
+/// `project` and `check` report on stdout what they wrote and what they
+/// found, in so many words.
+#[test]
+fn project_and_check_print_what_they_did() {
+    let out = std::env::temp_dir().join(format!("uorust-cli-said-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let out_arg = out.to_string_lossy().to_string();
+    let common = [
+        "tests/fixtures/thermostat",
+        "--name",
+        "thermostat",
+        "--last-modified",
+        "2026-11-11T00:00:00Z",
+    ];
+    let mut args = vec!["project"];
+    args.extend(common);
+    args.extend(["--out", out_arg.as_str()]);
+    let projected = uorust(&args);
+    let mut args = vec!["check"];
+    args.extend(common);
+    args.extend(["--out", "tests/fixtures/thermostat-prism"]);
+    let checked = uorust(&args);
+    let _ = std::fs::remove_dir_all(&out);
+    assert!(projected.status.success(), "{projected:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&projected.stdout),
+        format!("wrote 83 files to {out_arg}\n")
+    );
+    assert!(checked.status.success(), "{checked:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&checked.stdout),
+        "tests/fixtures/thermostat-prism is the current projection\n"
+    );
 }

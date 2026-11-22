@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# Refuse a push to main that bootstrap or core.yml would refuse, before it
-# lands: rustfmt, clippy -D warnings, and xtask's R1, R4 and R5 gates (validate's but
+# Refuse a push to main or to a lane branch (lane/<n>, scripts/hooks/
+# lane-push.sh) that bootstrap or core.yml would refuse, before it lands:
+# rustfmt, clippy -D warnings, and xtask's R1, R4 and R5 gates (validate's but
 # audit-bootstrap, which needs the SDK), and,
 # when the push touches the MIR path (crates/uorust/src/mir), the core
 # register's ratchet on CI's own MIR (scripts/mir/core-gate.sh). Runs in the
 # pushing worktree with that lane's own build. Installed by
 # `git config core.hooksPath scripts/hooks` (`just hooks`); needs no `just`.
-# The lane's cargo flags come from scripts/hooks/lane-cfg.sh ($LANE_N).
+# The lane's cargo flags come from scripts/hooks/lane-cfg.sh ($LANE_N); which
+# pushes are gated, and against which base, from scripts/hooks/push-base.sh.
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
 # Every ref line first, so nothing the gates run reads them from stdin.
 pushed=$(cat)
 while read -r _lref lsha rref rsha; do
   [ -n "$rref" ] || continue
-  [ "$rref" = refs/heads/main ] || continue
   [ "$lsha" = "$zero" ] && continue
   root=$(git rev-parse --show-toplevel)
   cd "$root"
+  # What the push adds: for main from the remote's main when this clone has
+  # it, for a lane from its merge base with origin/main; nothing for any
+  # other ref, which is not gated. A base git cannot compute fails the hook.
+  base=$("$root/scripts/hooks/push-base.sh" "$rref" "$rsha" "$lsha")
+  [ -n "$base" ] || continue
   . "$root/scripts/hooks/lane-cfg.sh"
   cargo fmt --all -- --check >/dev/null || { echo "pre-push: cargo fmt --check fails; run cargo fmt" >&2; exit 1; }
   # bootstrap's lint, exactly as `just lint` runs it.
@@ -44,12 +50,6 @@ while read -r _lref lsha rref rsha; do
     exit 1
   fi
   rm -rf "$work"
-  # What the push adds to main: from the remote's main when this clone has
-  # it, else from the last fetched origin/main.
-  base=$rsha
-  if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-    base=$(git merge-base origin/main "$lsha")
-  fi
   # The tests of what the push touches: each package whose directory it
   # changes, and uorust's, whose tests read the workflows, the CI scripts,
   # the self model and this workspace's own projection (engine.rs, cli.rs),
@@ -65,7 +65,7 @@ while read -r _lref lsha rref rsha; do
   # What those tests read: each touched package's sources, and for
   # uorust's the workflows, scripts, app, model and manifests too. A patch
   # that passed them on an older main is not tested again when main gained
-  # nothing it or they read (scripts/hooks/passes.py, lane-push.sh).
+  # nothing it or they read (scripts/hooks/passes.py).
   inputs=()
   for dir in $(git diff --name-only "$base" "$lsha" -- crates | cut -d/ -f2 | sort -u); do
     [ -f "crates/$dir/Cargo.toml" ] && inputs+=("crates/$dir/src" "crates/$dir/tests" "crates/$dir/assets" "crates/$dir/Cargo.toml")

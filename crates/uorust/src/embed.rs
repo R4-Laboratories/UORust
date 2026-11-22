@@ -4209,9 +4209,7 @@ pub(crate) fn replace_dir(
     files: Option<&BTreeMap<String, Vec<u8>>>,
 ) -> Result<(), UorustError> {
     let io = crate::error::io;
-    if dir.exists() {
-        std::fs::remove_dir_all(dir).map_err(|e| io(dir, e))?;
-    }
+    crate::error::remove_owned(dir)?;
     for (path, bytes) in files.into_iter().flatten() {
         let file = dir.join(path);
         if let Some(parent) = file.parent() {
@@ -5445,7 +5443,7 @@ fn dump_target(dumps: &Path) -> Result<(u32, Option<bool>), UorustError> {
         reason,
     };
     let text = read_text(&file).map_err(|e| bad(e.to_string()))?;
-    let doc: toml::Table = text.parse().map_err(|e| bad(format!("{e}")))?;
+    let doc: toml::Table = toml::from_str(&text).map_err(|e| bad(format!("{e}")))?;
     let width = doc
         .get("pointer_width")
         .and_then(toml::Value::as_integer)
@@ -6233,6 +6231,21 @@ fn embed_linked(
 
 #[cfg(test)]
 mod tests {
+    // SEC-08: the one function every embedding and bridge write goes through
+    // never removes a checkout.
+    #[test]
+    fn replace_dir_refuses_a_checkout() {
+        let dir = std::env::temp_dir().join(format!("uorust-replace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".git")).expect("checkout");
+        assert_eq!(
+            super::replace_dir(&dir, None),
+            Err(crate::error::UorustError::ForeignOutput(dir.clone()))
+        );
+        assert!(dir.join(".git").is_dir());
+        std::fs::remove_dir_all(&dir).expect("clean up");
+    }
+
     /// The embedding stamps each row by its κ, after its span, in place of
     /// what the row recorded, and leaves a row it has no body of unstamped.
     #[test]
@@ -6773,4 +6786,93 @@ mod platform_tests {
             vec!["sinf32".to_string()]
         );
     }
+
+    /// The sorted paths and sha256 of each file of an embedding with no
+    /// module and no extra file: the evaluator, the prelude, the glossary
+    /// and the project's own files.
+    ///
+    /// To regenerate, run this test and copy the table its failure prints
+    /// over [`EMBEDDED`], then `cargo fmt`.
+    #[test]
+    fn embed_project_is_byte_stable() {
+        let files = super::embed_project(
+            "core",
+            &[],
+            std::collections::BTreeMap::new(),
+            crate::project::MAX_FILE_BYTES,
+        );
+        let got: String = files
+            .iter()
+            .map(|(path, bytes)| format!("        ({path:?}, {:?}),\n", crate::project::sha(bytes)))
+            .collect();
+        let pinned: String = EMBEDDED
+            .iter()
+            .map(|(path, sha)| format!("        ({path:?}, {sha:?}),\n"))
+            .collect();
+        assert!(
+            got == pinned,
+            "the embedding's files changed; the table is now:\n{got}"
+        );
+    }
+
+    /// The files of `embed_project("core", &[], {}, MAX_FILE_BYTES)`, by
+    /// path, each with its sha256.
+    const EMBEDDED: &[(&str, &str)] = &[
+        (
+            "lake-manifest.json",
+            "f0e1f8d8187d47f154ff243c91d9dcf346f2a33301f2df5823d8544485f1cc7c",
+        ),
+        (
+            "lakefile.toml",
+            "b62acaafec6c930a78d9bbd4738bc7b0c627c28b1dd7fc94eeff3cd13a9da4f8",
+        ),
+        (
+            "language/uorust.mir/entries/bodies.toml",
+            "7ced2b980bd2069820d33d2d11da23a7ec8bdcecda7da83223b9a6419d4b4680",
+        ),
+        (
+            "language/uorust.mir/entries/checks.toml",
+            "1a7d0bb8fdbaa7e157c40921d3873bb01314d55ef88cfa384862b0bf7a16ec60",
+        ),
+        (
+            "language/uorust.mir/entries/semantics.toml",
+            "c72f5925128a9d2099899fe27101adb12c5cef20022a8f026f3cdca7d261169a",
+        ),
+        (
+            "language/uorust.mir/lexicon.toml",
+            "dca8fd33aeb5f18408b2a52dfe32d68b1d63c2b9a28a7488116496b4d58afc88",
+        ),
+        (
+            "language/uorust.titles/entries/behavior.toml",
+            "40813fd08e1f6d0e30680a050f481c3a3746528389f0a4f468c5a793a51954b3",
+        ),
+        (
+            "language/uorust.titles/entries/supply-chain.toml",
+            "da71d931a70afde8f4702287d7f72263963bab01058d1051cc575d72a0015aa2",
+        ),
+        (
+            "language/uorust.titles/entries/text.toml",
+            "a5e11937a3f7acc79ddc3fb6f14c61fe8925efdf998cbc40bcdd20357b4395ff",
+        ),
+        (
+            "language/uorust.titles/lexicon.toml",
+            "3ce4bd0428b226fd05157df29987cf51819d391756100788501058df2701772b",
+        ),
+        (
+            "lean-toolchain",
+            "8e3538e0ab5f81a3ee04927d8838c8c674e0e112838b4b3ce87ec218143276af",
+        ),
+        (
+            "lexlean.toml",
+            "40c0c80e93043964db334bfacb43fe71e99a9671ad413fe2c6d817d055c1be14",
+        ),
+        (
+            "src/Mir.lex.tex",
+            "a20b728a18a622e2431be933f56bbd1a3a669dc9308fedd083759ab332bda723",
+        ),
+        (
+            "src/Prelude.lex.tex",
+            "41c1dd7caf1703c0fa5379f6093ae7e3b972026ca90e2eefc274046d4d89ee65",
+        ),
+    ];
 }

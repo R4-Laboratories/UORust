@@ -59,6 +59,12 @@ suite = "self-model"
 statement = "UORust's context of use (ISO 9241-11) is read from its own model: every journey's actor is a user group, every journey a goal whose tasks are its steps in order and each accepted, every user-facing component a technical environment, and every goal's usability measured or recorded open"
 
 [[id]]
+id = "SM-07"
+level = "build"
+suite = "self-model"
+statement = "The browser accepts only validated acceptance results, preserves failing vector indices across Worker and fallback paths, and exposes modeled typed errors for malformed results"
+
+[[id]]
 id = "UE-01"
 level = "build"
 suite = "engine"
@@ -177,3 +183,39 @@ id = "UE-20"
 level = "build"
 suite = "factory"
 statement = "The gate, the writers and the certified export are obligations of the upstream Prism factory installed under prism-factory/: its engine, standard library and identity protocol are upstream's at the revision prism-factory/upstream.toml names and an installed file that differs from what that record states is refused, the graph's one source is prism-factory/graph.toml with the Justfile's recipe bodies and a model text or table that differs from what graph.py writes from them is refused, no obligation reads the whole tree, one run in the SDK declares the lock that pins the image and the launcher, the certified plan routes each obligation proved, observe, refuted or blocked from receipts of its identity, a test target that names or a compiled source that embeds a tracked file its obligation does not declare is refused before the plan, each obligation runs in a closure that is its own repository whose parent holds exactly the base entries it declares, under a work directory no cargo or rustup configuration sits above, a command stopped by a signal leaves no receipt, and one run at a time holds the receipt store"
+
+[[id]]
+id = "CI-01"
+level = "build"
+suite = "ci"
+statement = "PR impact reporting evaluates exact base/head Git changes using a trusted-base classifier and factory input graph; passive documentation is distinguished from model inputs, while missing, renamed or nonregular evidence never authorizes skipping native acceptance"
+
+[[id]]
+id = "PG-01"
+level = "build"
+suite = "pages"
+statement = "Pages identity preflights use exactly one mandatory unskippable guard in both workflows, refuse a stale or malformed repository, and require ten named and executed negative controls without failures, omissions or skips; an incomplete result exits nonzero with model-defined PAGES_IDENTITY_CONTROLS_INCOMPLETE"
+
+[[id]]
+id = "CI-02"
+level = "build"
+suite = "ci"
+statement = "Trusted-base PR qualification planning resolves the normative just vv recipe and factory dependency graph to a deterministic per-obligation selection, expanding dependent checks, refusing unknown or policy changes with full execution, and never granting merge acceptance from an advisory plan; the CI-02 suite emits modeled CI_COMPONENT_CONTROLS_INCOMPLETE on skipped, missing, failed or unexecuted controls; component execution emits modeled CI_COMPONENT_REFUSED on unverified evidence and CI_COMPONENT_FAILED on failing selected components"
+
+[[id]]
+id = "CM-01"
+level = "build"
+suite = "model"
+statement = "The model in model/*.toml is self-consistent, and the committed CONFORMANCE.md is exactly its rendering, listing every registered ID"
+
+[[id]]
+id = "CM-02"
+level = "build"
+suite = "model"
+statement = "Every registered ID is unique and well formed, is tagged in exactly one scenario of its suite with its level, and has a test named for it; every scenario and test names a registered ID; and the honesty meta-gate reports each of these defects when it is planted"
+
+[[id]]
+id = "CM-03"
+level = "build"
+suite = "model"
+statement = "Every some-true claim cites an authority that has a row in model/authorities.toml, with a citation and either a checksum or a stated reason for its absence"

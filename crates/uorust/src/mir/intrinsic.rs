@@ -108,3 +108,20 @@ pub(crate) const TABLE: &[(&str, Model)] = &[
     ("unchecked_shr", Model::Int),
     ("exact_div", Model::Int),
 ];
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+
+    /// The table is grouped by meaning, not sorted, and a lookup takes the
+    /// first row of a name: a second row of the same name would never be
+    /// read (TEST-03).
+    #[test]
+    fn table_keys_are_unique() {
+        let mut seen = std::collections::BTreeSet::new();
+        for (name, _) in TABLE {
+            assert!(seen.insert(*name), "{name} has two rows");
+        }
+        assert_eq!(seen.len(), TABLE.len());
+    }
+}

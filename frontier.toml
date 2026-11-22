@@ -5,24 +5,25 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 341 of 1488 functions of product code are lifted; 881
-# are residue, 92 foreign and 174 effect rows.
+# Honesty report: 348 of 1534 functions of product code are lifted; 901
+# are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
 #   call: 1
-#   collision: 1
+#   collision: 2
 #   form: 22
-#   mir::AggregateKind::Closure: 66
+#   mir::AggregateKind::Closure: 71
 #     1 ast::<impl at crates/uorust/src/ast.rs:1235:1: 1235:14>::scan::{closure#0}: type outside the lift: std::vec::IntoIter<&ast::RustExpr>
 #     1 ast::<impl at crates/uorust/src/ast.rs:352:1: 352:10>::localized::{closure#0}: type outside the lift: std::slice::Iter<'_, ast::GenericArgument>
 #     1 ast::arm_paths::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/ast.rs:1183:53: 1183:56}>
+#     1 audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric
 #     1 bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::encoder::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::parse::{closure#2}: type outside the lift: std::num::ParseIntError
 #     1 bridge::bound_type::{closure#0}: mir::Operand::Constant: the constant item std::string::String::as_str
 #     1 bridge::row_field::{closure#0}: mir::Operand::Constant: the constant item <str as std::string::ToString>::to_string
-#     1 certify::<impl at crates/uorust/src/certify.rs:3441:1: 3441:13>::cargo_manifest::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
-#     1 certify::<impl at crates/uorust/src/certify.rs:529:1: 529:13>::descriptor::{closure#0}: type outside the lift: std::path::PathBuf
-#     1 certify::<impl at crates/uorust/src/certify.rs:529:1: 529:13>::descriptor_text::{closure#0}: type outside the lift: std::path::PathBuf
+#     1 certify::<impl at crates/uorust/src/certify.rs:3445:1: 3445:13>::cargo_manifest::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
+#     1 certify::<impl at crates/uorust/src/certify.rs:525:1: 525:13>::descriptor::{closure#0}: type outside the lift: std::path::PathBuf
+#     1 certify::<impl at crates/uorust/src/certify.rs:525:1: 525:13>::descriptor_text::{closure#0}: type outside the lift: std::path::PathBuf
 #     1 certify::plan_keyed::{closure#0}: mir::TerminatorKind::Call: <std::collections::BTreeMap as std::ops::Index>::index
 #     1 certify::profile::<impl at crates/uorust/src/certify/profile.rs:103:1: 103:13>::rows::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, std::string::String>, {closure@crates/uorust/src/certify/profile.rs:242:56: 242:59}>
 #     1 embed::intrinsic_gaps::{closure#0}: mir::AggregateKind::Closure: embed::intrinsic_gaps::{closure#0}::{closure#0}: mir::TerminatorKind::Call: core::str::<impl str>::split_once
@@ -57,6 +58,7 @@
 #     1 lift::wrap_ctor::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 lift::wrapped_method::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 lift::write_macro::{closure#0}: mir::ProjectionElem::Downcast: a variant's field read outside a match on it
+#     1 meta::tokens::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphanumeric
 #     1 mir::float::format_of::{closure#0}: type outside the lift: std::str::Lines<'_>
 #     1 mir::int::cast::{closure#0}: mir::Operand::Constant: the constant item core::num::<impl u128>::MAX
 #     1 mir::layout::<impl at crates/uorust/src/mir/layout.rs:104:1: 104:16>::of::{closure#0}: mir::TerminatorKind::Call: std::option::Option::map
@@ -79,6 +81,9 @@
 #     1 order::tests::{closure#0}: mir::TerminatorKind::Call: std::boxed::Box::new_uninit
 #     1 project::default_refusal::{closure#1}: mir::AggregateKind::Closure: project::default_refusal::{closure#1}::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric
 #     1 project::enum_equality::{closure#0}: mir::AggregateKind::Closure: project::enum_equality::{closure#0}::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
+#     1 proof::binds::{closure#0}: type outside the lift: serde_json::Value
+#     1 registry::crate_component::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphabetic
+#     1 wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions
 #   mir::Operand::Constant: 35
 #     1 a string LexLean source cannot write
 #     1 certify::<impl certify::profile::Profile>::ratchet_from::promoted[0]
@@ -101,16 +106,16 @@
 #     1 the constant item mir::spec::MirStatementKind::ALL
 #     1 the constant item order::ORDERING
 #     1 the constant item order::PROOF_COLUMN
-#     1 the constant item project::LEXLEAN
+#     1 the constant item project::LEXLEAN_TOML
 #     1 the constant item project::compiler_semantics::SELF_LOCK
 #     1 the constant item std::string::String::as_str
 #     1 the constant item wf::Node::word
-#     1 {alloc1163: &std::sync::OnceLock<mir::stdlib::StdTable>}
-#     2 {alloc257: &std::sync::atomic::Atomic<bool>}
-#     1 {alloc334: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
-#     1 {alloc349: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
-#     1 {alloc364: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
-#     1 {alloc390: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
+#     1 {alloc1167: &std::sync::OnceLock<mir::stdlib::StdTable>}
+#     2 {alloc261: &std::sync::atomic::Atomic<bool>}
+#     1 {alloc338: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
+#     1 {alloc353: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
+#     1 {alloc368: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
+#     1 {alloc394: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}
 #   mir::ProjectionElem::Downcast: 10
 #     10 a variant's field read outside a match on it
 #   mir::ProjectionElem::Subslice: 1
@@ -133,7 +138,7 @@
 #     1 <std::collections::BTreeSet as std::convert::From>::from
 #     1 <std::collections::BTreeSet as std::iter::Extend>::extend
 #     1 <std::collections::btree_set::IntoIter as std::iter::Iterator>::collect
-#     2 <std::collections::btree_set::Iter as std::iter::Iterator>::any
+#     1 <std::collections::btree_set::Iter as std::iter::Iterator>::any
 #     4 <std::option::Option as std::cmp::PartialEq>::eq
 #     1 <std::slice::Iter as std::iter::Iterator>::position
 #     1 <std::vec::IntoIter as std::iter::Iterator>::collect
@@ -179,6 +184,7 @@
 #     2 std::option::Option::unwrap_or_default
 #     1 std::result::Result::map
 #     1 std::str::<impl str>::replace
+#     1 std::str::<impl str>::to_lowercase
 #     1 std::string::String::len
 #     3 std::string::String::with_capacity
 #     1 std::vec::Vec::insert
@@ -212,12 +218,13 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 344
+#   mir::Ty: 353
 #     1 A0
 #     1 K
+#     2 audit::Scan<'_>
 #     1 bridge::BridgeOutcome<(std::string::String, std::string::String, std::vec::Vec<(std::string::String, std::string::String)>, usize)>
 #     2 bridge::BridgeOutcome<std::vec::Vec<std::string::String>>
-#     61 core::fmt::rt::Argument<'_>
+#     60 core::fmt::rt::Argument<'_>
 #     1 dyn for<'a> std::ops::Fn(&'a lift::Ty) -> std::option::Option<std::string::String>
 #     2 dyn for<'a> std::ops::Fn(&'a str) -> bool
 #     1 dyn for<'a> std::ops::Fn(&'a str) -> std::option::Option<&str>
@@ -244,6 +251,7 @@
 #     1 proc_macro2::Ident
 #     7 project::Notes
 #     3 project::Options
+#     3 repo_model::Model
 #     2 serde_json::Value
 #     1 sha2::digest::typenum::UTerm
 #     1 std::collections::BTreeMap<std::string::String, &ast::RustExpr>
@@ -259,14 +267,14 @@
 #     1 std::collections::btree_map::Entry<'_, std::string::String, usize>
 #     1 std::collections::btree_map::Iter<'_, (std::string::String, std::string::String), std::string::String>
 #     1 std::collections::btree_map::Iter<'_, std::string::String, certify::cases::Ran>
-#     2 std::collections::btree_map::Iter<'_, std::string::String, register::Row>
+#     3 std::collections::btree_map::Iter<'_, std::string::String, register::Row>
 #     1 std::collections::btree_map::Iter<'_, std::string::String, std::vec::Vec<std::string::String>>
 #     1 std::collections::btree_map::Keys<'_, std::string::String, layouts::TypeLayout>
 #     1 std::collections::btree_map::Values<'_, std::string::String, register::Row>
 #     1 std::collections::btree_map::Values<'_, std::string::String, std::string::String>
 #     1 std::fmt::Formatter<'_>
 #     1 std::iter::Chain<std::slice::Iter<'_, mir::core::CoreStruct>, std::slice::Iter<'_, mir::core::CoreStruct>>
-#     1 std::iter::Copied<std::slice::Iter<'_, &str>>
+#     2 std::iter::Copied<std::slice::Iter<'_, &str>>
 #     1 std::iter::Enumerate<std::slice::Iter<'_, (std::string::String, std::string::String)>>
 #     1 std::iter::Enumerate<std::slice::Iter<'_, project::Component>>
 #     2 std::iter::Enumerate<std::slice::Iter<'_, std::vec::Vec<char>>>
@@ -275,13 +283,13 @@
 #     1 std::iter::FlatMap<std::collections::btree_set::Iter<'_, std::string::String>, std::vec::Vec<lift::Ty>, {closure@crates/uorust/src/lift.rs:1099:54: 1099:57}>
 #     1 std::iter::Map<std::collections::btree_set::Iter<'_, std::string::String>, {closure@crates/uorust/src/order.rs:182:37: 182:40}>
 #     1 std::iter::Map<std::slice::Iter<'_, &str>, {closure@crates/uorust/src/order.rs:121:18: 121:21}>
-#     1 std::iter::Map<std::slice::Iter<'_, ast::FieldValue>, {closure@crates/uorust/src/lift.rs:9228:58: 9228:61}>
+#     1 std::iter::Map<std::slice::Iter<'_, ast::FieldValue>, {closure@crates/uorust/src/lift.rs:9188:58: 9188:61}>
 #     1 std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:2621:14: 2621:17}>
-#     1 std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:9802:55: 9802:58}>
+#     1 std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:9762:55: 9762:58}>
 #     1 std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:2305:54: 2305:57}>
 #     1 std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:3658:55: 3658:58}>
-#     1 std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:5894:53: 5894:56}>
-#     1 std::iter::Map<std::slice::Iter<'_, certify::Root>, {closure@crates/uorust/src/certify.rs:1884:14: 1884:17}>
+#     1 std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:5854:53: 5854:56}>
+#     1 std::iter::Map<std::slice::Iter<'_, certify::Root>, {closure@crates/uorust/src/certify.rs:1879:14: 1879:17}>
 #     1 std::iter::Map<std::slice::Iter<'_, std::string::String>, {closure@crates/uorust/src/lex.rs:573:48: 573:54}>
 #     1 std::iter::Once<&str>
 #     1 std::iter::Rev<std::slice::Iter<'_, names::Bindings>>
@@ -311,10 +319,9 @@
 #     4 std::slice::Iter<'_, lift::Ty>
 #     2 std::slice::Iter<'_, names::Cfg>
 #     1 std::slice::Iter<'_, names::Ty>
-#     1 std::slice::Iter<'_, wf::Node>
-#     5 std::str::CharIndices<'_>
-#     15 std::str::Chars<'_>
-#     13 std::str::Lines<'_>
+#     6 std::str::CharIndices<'_>
+#     17 std::str::Chars<'_>
+#     14 std::str::Lines<'_>
 #     2 std::str::MatchIndices<'_, &str>
 #     1 std::str::RSplit<'_, &str>
 #     1 std::str::Split<'_, &str>
@@ -352,11 +359,12 @@
 #     1 uorust_certified::types_accessor::Str
 #     1 uorust_certified::unicode_property::Str
 #     1 uorust_certified::uninhabited::Str
-#   mir::Verdict: 2
+#   mir::Verdict: 4
 #     2 LLV7002: Lean rejected `Uorust.Behavior` (error): omega could not prove the goal:
+#     2 a translation the verifier has not decided yet
 #   signature: 3
 #   statements: 3
-#   type: 131
+#   type: 134
 # MIR kinds at toolchain 1.97.1: 81 of 118 lowered; every other kind is a
 # residue row that names it.
 #   StatementKind::Assign: lowered: the local holds the rvalue's value; a write through a projection is residue
@@ -481,11 +489,11 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1488
-lifted = 341
-residue = 881
-foreign = 92
-effect = 174
+functions = 1534
+lifted = 348
+residue = 901
+foreign = 95
+effect = 190
 
 [[construct]]
 construct = "type outside the lift: Fun.cx: UorustMirLowerCx.consts: IrBody.blocks: IrBlock.statements: IrStatement::Assign.0: IrPlace.projection: IrProjection::Other.0: spec::MirProjectionElem"
@@ -495,7 +503,7 @@ functions = 69
 [[construct]]
 construct = "mir::Ty: core::fmt::rt::Argument<'_>"
 cause = "mir::Ty"
-functions = 61
+functions = 60
 
 [[construct]]
 construct = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
@@ -510,7 +518,7 @@ functions = 54
 [[construct]]
 construct = "Fs effect: std::fs::read_to_string"
 cause = "effect"
-functions = 32
+functions = 35
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: std::boxed::Box::new_uninit"
@@ -523,24 +531,19 @@ cause = "mir::Ty"
 functions = 17
 
 [[construct]]
+construct = "mir::Ty: std::str::Chars<'_>"
+cause = "mir::Ty"
+functions = 17
+
+[[construct]]
 construct = "mir::Ty: std::path::Path"
 cause = "mir::Ty"
 functions = 15
 
 [[construct]]
-construct = "mir::Ty: std::str::Chars<'_>"
-cause = "mir::Ty"
-functions = 15
-
-[[construct]]
-construct = "Fs effect: Path::exists"
-cause = "effect"
-functions = 13
-
-[[construct]]
 construct = "mir::Ty: std::str::Lines<'_>"
 cause = "mir::Ty"
-functions = 13
+functions = 14
 
 [[construct]]
 construct = "Fs effect: std::fs::read_dir"
@@ -558,9 +561,19 @@ cause = "effect"
 functions = 11
 
 [[construct]]
+construct = "Fs effect: std::fs::create_dir_all"
+cause = "effect"
+functions = 11
+
+[[construct]]
 construct = "mir::Rvalue::Use"
 cause = "mir::Rvalue::Use"
 functions = 11
+
+[[construct]]
+construct = "Fs effect: Path::exists"
+cause = "effect"
+functions = 10
 
 [[construct]]
 construct = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::read_to_string"
@@ -573,7 +586,12 @@ cause = "mir::ProjectionElem::Downcast"
 functions = 10
 
 [[construct]]
-construct = "Fs effect: std::fs::create_dir_all"
+construct = "Fs effect: std::fs::read"
+cause = "effect"
+functions = 9
+
+[[construct]]
+construct = "Process effect: std::process::Command::new"
 cause = "effect"
 functions = 9
 
@@ -591,11 +609,6 @@ functions = 9
 construct = "mir::TerminatorKind::Call: core::str::<impl str>::split_once"
 cause = "mir::TerminatorKind::Call"
 functions = 9
-
-[[construct]]
-construct = "Process effect: std::process::Command::new"
-cause = "effect"
-functions = 8
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: std::option::Option::and_then"
@@ -643,7 +656,7 @@ cause = "mir::Ty"
 functions = 7
 
 [[construct]]
-construct = "Fs effect: std::fs::read"
+construct = "Process effect: Command::new"
 cause = "effect"
 functions = 6
 
@@ -663,9 +676,9 @@ cause = "mir::Ty"
 functions = 6
 
 [[construct]]
-construct = "Process effect: Command::new"
-cause = "effect"
-functions = 5
+construct = "mir::Ty: std::str::CharIndices<'_>"
+cause = "mir::Ty"
+functions = 6
 
 [[construct]]
 construct = "mir::Rvalue::Discriminant: a discriminant read as a value"
@@ -708,11 +721,6 @@ cause = "mir::Ty"
 functions = 5
 
 [[construct]]
-construct = "mir::Ty: std::str::CharIndices<'_>"
-cause = "mir::Ty"
-functions = 5
-
-[[construct]]
 construct = "mir::Ty: toml::Value"
 cause = "mir::Ty"
 functions = 5
@@ -724,6 +732,11 @@ functions = 4
 
 [[construct]]
 construct = "takes or returns TokenStream, a type of the proc_macro2 crate with no LexLean model"
+cause = "foreign"
+functions = 4
+
+[[construct]]
+construct = "takes or returns Value, a type of the serde_json crate with no LexLean model"
 cause = "foreign"
 functions = 4
 
@@ -764,6 +777,11 @@ functions = 4
 
 [[construct]]
 construct = "Fs effect: Path::canonicalize"
+cause = "effect"
+functions = 3
+
+[[construct]]
+construct = "Fs effect: std::fs::symlink_metadata"
 cause = "effect"
 functions = 3
 
@@ -833,7 +851,17 @@ cause = "mir::Ty"
 functions = 3
 
 [[construct]]
+construct = "mir::Ty: repo_model::Model"
+cause = "mir::Ty"
+functions = 3
+
+[[construct]]
 construct = "mir::Ty: std::collections::BTreeMap<std::string::String, std::vec::Vec<(std::string::String, lift::Ty)>>"
+cause = "mir::Ty"
+functions = 3
+
+[[construct]]
+construct = "mir::Ty: std::collections::btree_map::Iter<'_, std::string::String, register::Row>"
 cause = "mir::Ty"
 functions = 3
 
@@ -859,6 +887,11 @@ functions = 3
 
 [[construct]]
 construct = "type outside the lift: &mut Vec<((usize, usize, String), String, bool)>"
+cause = "type"
+functions = 3
+
+[[construct]]
+construct = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 cause = "type"
 functions = 3
 
@@ -953,7 +986,7 @@ cause = "mir::Operand::Constant"
 functions = 2
 
 [[construct]]
-construct = "mir::Operand::Constant: {alloc257: &std::sync::atomic::Atomic<bool>}"
+construct = "mir::Operand::Constant: {alloc261: &std::sync::atomic::Atomic<bool>}"
 cause = "mir::Operand::Constant"
 functions = 2
 
@@ -974,11 +1007,6 @@ functions = 2
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: <std::collections::BTreeMap as std::ops::Index>::index"
-cause = "mir::TerminatorKind::Call"
-functions = 2
-
-[[construct]]
-construct = "mir::TerminatorKind::Call: <std::collections::btree_set::Iter as std::iter::Iterator>::any"
 cause = "mir::TerminatorKind::Call"
 functions = 2
 
@@ -1028,6 +1056,11 @@ cause = "mir::TerminatorKind::Call"
 functions = 2
 
 [[construct]]
+construct = "mir::Ty: audit::Scan<'_>"
+cause = "mir::Ty"
+functions = 2
+
+[[construct]]
 construct = "mir::Ty: bridge::BridgeOutcome<std::vec::Vec<std::string::String>>"
 cause = "mir::Ty"
 functions = 2
@@ -1073,7 +1106,7 @@ cause = "mir::Ty"
 functions = 2
 
 [[construct]]
-construct = "mir::Ty: std::collections::btree_map::Iter<'_, std::string::String, register::Row>"
+construct = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
 cause = "mir::Ty"
 functions = 2
 
@@ -1108,6 +1141,11 @@ cause = "mir::Verdict"
 functions = 2
 
 [[construct]]
+construct = "mir::Verdict: a translation the verifier has not decided yet"
+cause = "mir::Verdict"
+functions = 2
+
+[[construct]]
 construct = "signature outside the lift: takes &mut self of Instances: the lift reads self and &self as the value, and threads no other receiver"
 cause = "signature"
 functions = 2
@@ -1128,6 +1166,11 @@ cause = "call"
 functions = 1
 
 [[construct]]
+construct = "another function of the crate is also named uorustMentions"
+cause = "collision"
+functions = 1
+
+[[construct]]
 construct = "another function of the crate is also named uorustSampleCases"
 cause = "collision"
 functions = 1
@@ -1138,7 +1181,17 @@ cause = "effect"
 functions = 1
 
 [[construct]]
+construct = "Env effect: std::env::current_dir"
+cause = "effect"
+functions = 1
+
+[[construct]]
 construct = "Env effect: std::env::temp_dir"
+cause = "effect"
+functions = 1
+
+[[construct]]
+construct = "Env effect: std::env::var"
 cause = "effect"
 functions = 1
 
@@ -1298,7 +1351,27 @@ cause = "effect"
 functions = 1
 
 [[construct]]
+construct = "calls xtask::bootstrap::audit_with, which performs a Fs effect: Path::exists"
+cause = "effect"
+functions = 1
+
+[[construct]]
 construct = "calls xtask::bootstrap::read, which performs a Fs effect: std::fs::read_to_string"
+cause = "effect"
+functions = 1
+
+[[construct]]
+construct = "calls xtask::proof::check, which reaches an effect"
+cause = "effect"
+functions = 1
+
+[[construct]]
+construct = "calls xtask::proof::inputs, which performs a Fs effect: std::fs::read"
+cause = "effect"
+functions = 1
+
+[[construct]]
+construct = "calls xtask::proof::observe, which performs a Fs effect: std::fs::read"
 cause = "effect"
 functions = 1
 
@@ -1369,11 +1442,6 @@ functions = 1
 
 [[construct]]
 construct = "takes or returns Punctuated<syn::TypeParamBound, syn::Token ! [+]>, a type of the syn crate with no LexLean model"
-cause = "foreign"
-functions = 1
-
-[[construct]]
-construct = "takes or returns Value, a type of the serde_json crate with no LexLean model"
 cause = "foreign"
 functions = 1
 
@@ -1498,6 +1566,11 @@ cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
+construct = "mir::AggregateKind::Closure: audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
 construct = "mir::AggregateKind::Closure: bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::encoder::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>"
 cause = "mir::AggregateKind::Closure"
 functions = 1
@@ -1518,17 +1591,17 @@ cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
-construct = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:3441:1: 3441:13>::cargo_manifest::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>"
+construct = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:3445:1: 3445:13>::cargo_manifest::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>"
 cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
-construct = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:529:1: 529:13>::descriptor::{closure#0}: type outside the lift: std::path::PathBuf"
+construct = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:525:1: 525:13>::descriptor::{closure#0}: type outside the lift: std::path::PathBuf"
 cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
-construct = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:529:1: 529:13>::descriptor_text::{closure#0}: type outside the lift: std::path::PathBuf"
+construct = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:525:1: 525:13>::descriptor_text::{closure#0}: type outside the lift: std::path::PathBuf"
 cause = "mir::AggregateKind::Closure"
 functions = 1
 
@@ -1703,6 +1776,11 @@ cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
+construct = "mir::AggregateKind::Closure: meta::tokens::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphanumeric"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
 construct = "mir::AggregateKind::Closure: mir::float::format_of::{closure#0}: type outside the lift: std::str::Lines<'_>"
 cause = "mir::AggregateKind::Closure"
 functions = 1
@@ -1813,6 +1891,21 @@ cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
+construct = "mir::AggregateKind::Closure: proof::binds::{closure#0}: type outside the lift: serde_json::Value"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
+construct = "mir::AggregateKind::Closure: registry::crate_component::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphabetic"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
+construct = "mir::AggregateKind::Closure: wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
 construct = "mir::Operand::Constant: a string LexLean source cannot write"
 cause = "mir::Operand::Constant"
 functions = 1
@@ -1903,7 +1996,7 @@ cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: the constant item project::LEXLEAN"
+construct = "mir::Operand::Constant: the constant item project::LEXLEAN_TOML"
 cause = "mir::Operand::Constant"
 functions = 1
 
@@ -1923,27 +2016,27 @@ cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: {alloc1163: &std::sync::OnceLock<mir::stdlib::StdTable>}"
+construct = "mir::Operand::Constant: {alloc1167: &std::sync::OnceLock<mir::stdlib::StdTable>}"
 cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: {alloc334: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+construct = "mir::Operand::Constant: {alloc338: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: {alloc349: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+construct = "mir::Operand::Constant: {alloc353: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: {alloc364: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+construct = "mir::Operand::Constant: {alloc368: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 cause = "mir::Operand::Constant"
 functions = 1
 
 [[construct]]
-construct = "mir::Operand::Constant: {alloc390: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+construct = "mir::Operand::Constant: {alloc394: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 cause = "mir::Operand::Constant"
 functions = 1
 
@@ -1989,6 +2082,11 @@ functions = 1
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: <std::collections::btree_set::IntoIter as std::iter::Iterator>::collect"
+cause = "mir::TerminatorKind::Call"
+functions = 1
+
+[[construct]]
+construct = "mir::TerminatorKind::Call: <std::collections::btree_set::Iter as std::iter::Iterator>::any"
 cause = "mir::TerminatorKind::Call"
 functions = 1
 
@@ -2124,6 +2222,11 @@ functions = 1
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: std::str::<impl str>::replace"
+cause = "mir::TerminatorKind::Call"
+functions = 1
+
+[[construct]]
+construct = "mir::TerminatorKind::Call: std::str::<impl str>::to_lowercase"
 cause = "mir::TerminatorKind::Call"
 functions = 1
 
@@ -2413,11 +2516,6 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
-cause = "mir::Ty"
-functions = 1
-
-[[construct]]
 construct = "mir::Ty: std::iter::Enumerate<std::slice::Iter<'_, (std::string::String, std::string::String)>>"
 cause = "mir::Ty"
 functions = 1
@@ -2453,7 +2551,7 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::FieldValue>, {closure@crates/uorust/src/lift.rs:9228:58: 9228:61}>"
+construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::FieldValue>, {closure@crates/uorust/src/lift.rs:9188:58: 9188:61}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2463,7 +2561,7 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:9802:55: 9802:58}>"
+construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:9762:55: 9762:58}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2478,12 +2576,12 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:5894:53: 5894:56}>"
+construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:5854:53: 5854:56}>"
 cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, certify::Root>, {closure@crates/uorust/src/certify.rs:1884:14: 1884:17}>"
+construct = "mir::Ty: std::iter::Map<std::slice::Iter<'_, certify::Root>, {closure@crates/uorust/src/certify.rs:1879:14: 1879:17}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2564,11 +2662,6 @@ functions = 1
 
 [[construct]]
 construct = "mir::Ty: std::slice::Iter<'_, names::Ty>"
-cause = "mir::Ty"
-functions = 1
-
-[[construct]]
-construct = "mir::Ty: std::slice::Iter<'_, wf::Node>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2766,6 +2859,42 @@ functions = 1
 construct = "type outside the lift: UorustMirLowerCx.consts: IrBody.blocks: IrBlock.statements: IrStatement::Assign.0: IrPlace.projection: IrProjection::Other.0: spec::MirProjectionElem"
 cause = "type"
 functions = 1
+
+[[residue]]
+kappa = "60a9e4a8f02a5dfac4e7980bf06a77c1e445f74e945ac61ad1564f51c946e8eb"
+function = "repo_conformance::meta::assertive"
+reason = "mir"
+detail = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
+
+[[residue]]
+kappa = "b00eb408771d94ee2e9937875d2099d613b73fe9809f8b5c5e93c82fbf36a76a"
+function = "repo_conformance::meta::mentions"
+reason = "mir"
+detail = "mir::TerminatorKind::Call: std::str::<impl str>::to_lowercase"
+
+[[residue]]
+kappa = "19973d795ebfc009d269a87b8e4979efb00ff64dd35203f23240402f22da48d2"
+function = "repo_conformance::meta::open_ids"
+reason = "mir"
+detail = "mir::Ty: repo_model::Model"
+
+[[residue]]
+kappa = "624171429b056470656123b97ec2d8e0deb5fc4dc8a307d8231dff925bc74d9c"
+function = "repo_conformance::meta::open_in_claims"
+reason = "mir"
+detail = "mir::Ty: repo_model::Model"
+
+[[residue]]
+kappa = "2ae5ec9de9d25925a58a6ed97595e3d77f9d7f274fd3878a0293a59a5b4ce782"
+function = "repo_conformance::meta::scenario_placement"
+reason = "mir"
+detail = "mir::Ty: repo_model::Model"
+
+[[residue]]
+kappa = "dcfd3333c9f779cfc8c675a90a847c04fbc5c32fbcb89da6ce78a98c65e291b8"
+function = "repo_conformance::meta::tokens"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: meta::tokens::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphanumeric"
 
 [[residue]]
 kappa = "39abc52cdbe9a4d9638eebf95c9194920f53c3a0e69efc8d7bd02a10e987a44d"
@@ -3011,7 +3140,7 @@ detail = "mir::Ty: A0"
 kappa = "aef11346e48239175c2a3ab2db54ca7ba3fbc939dee662aabfbaf2ee14cac344"
 function = "uorust::certified::hand"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc257: &std::sync::atomic::Atomic<bool>}"
+detail = "mir::Operand::Constant: {alloc261: &std::sync::atomic::Atomic<bool>}"
 
 [[residue]]
 kappa = "b88fb1388ef3ad325db413dd0452f3e043a4e94cfb8f9baa172833f455d0fb44"
@@ -3155,7 +3284,7 @@ detail = "mir::Ty: uorust_certified::of::Str"
 kappa = "9118434e7cc0fed6e9795577a672c8276dde5fbc53ed1f01f4d97ea4d5798c36"
 function = "uorust::certified::use_hand"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc257: &std::sync::atomic::Atomic<bool>}"
+detail = "mir::Operand::Constant: {alloc261: &std::sync::atomic::Atomic<bool>}"
 
 [[residue]]
 kappa = "3572a1793e2f5053e30e36b310c208b9e0880ad1422f6a01d50c578adbe8bfab"
@@ -3182,7 +3311,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
 
 [[residue]]
-kappa = "63a32d6a5d9a7a95f49c5033b5e3bc65bfee543eb9dff12376265837b3c3f5a9"
+kappa = "acdf50719543bc23d97c9ae236394ec6075707c8b6f8daac0c1735ef3bc1d426"
 function = "uorust::certify::Manifest::parse"
 reason = "mir"
 detail = "mir::Ty: std::path::Path"
@@ -3209,7 +3338,7 @@ detail = "mir::Ty: mir::ir::IrBody"
 kappa = "a6f0acd7875848fae482fd78593f32df889beb11c75c8554e97a0d49d4c4f89f"
 function = "uorust::certify::Profile::cargo_manifest"
 reason = "mir"
-detail = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:3441:1: 3441:13>::cargo_manifest::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>"
+detail = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:3445:1: 3445:13>::cargo_manifest::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>"
 
 [[residue]]
 kappa = "4524f44ab3599fff8c711259814066946be6a7ec0eff85d1aad10ce449999e4c"
@@ -3221,13 +3350,19 @@ detail = "mir::TerminatorKind::Call: <certify::profile::Profile as std::cmp::Par
 kappa = "022435ca134494c616d06b15b619b80603d190d60ef7f93e7eca45dfd10b3d2d"
 function = "uorust::certify::Profile::descriptor"
 reason = "mir"
-detail = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:529:1: 529:13>::descriptor::{closure#0}: type outside the lift: std::path::PathBuf"
+detail = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:525:1: 525:13>::descriptor::{closure#0}: type outside the lift: std::path::PathBuf"
 
 [[residue]]
 kappa = "b6d112546ff14b12a2cdddfb877f260ceacc092067fe3e5c8794fabeaa53deee"
 function = "uorust::certify::Profile::descriptor_text"
 reason = "mir"
-detail = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:529:1: 529:13>::descriptor_text::{closure#0}: type outside the lift: std::path::PathBuf"
+detail = "mir::AggregateKind::Closure: certify::<impl at crates/uorust/src/certify.rs:525:1: 525:13>::descriptor_text::{closure#0}: type outside the lift: std::path::PathBuf"
+
+[[residue]]
+kappa = "4dfedc3a08573bc55970c63eb7ddcb42499480e144412e2e37292b9c50f53a1d"
+function = "uorust::certify::Profile::lost"
+reason = "mir"
+detail = "mir::Ty: std::collections::btree_map::Iter<'_, std::string::String, register::Row>"
 
 [[residue]]
 kappa = "75013984355044cf91b4bf11322c916ffbef1a2cd022e381468fe435003b9d3d"
@@ -3242,7 +3377,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: <certify::profile::Profile as std::cmp::PartialEq>::eq"
 
 [[residue]]
-kappa = "84432ae58921ee475015db438d94ed0624ec086446978b79a4e1988d8b9db973"
+kappa = "80040da59e7e72c9bd157428fdc47c909cc81a9a29557e6afc0b1d961ba8e4bc"
 function = "uorust::certify::Profile::ratchet"
 reason = "mir"
 detail = "mir::TerminatorKind::Call: certify::<impl certify::profile::Profile>::uncertified"
@@ -3377,7 +3512,7 @@ detail = "mir::TerminatorKind::Call: uorust::certify::plan_keyed, whose translat
 kappa = "96ff8494a504d9c4d198b6b14ea7bc5f12bd08ca4d419f75306782c623b92cd1"
 function = "uorust::certify::prior_refusals"
 reason = "mir"
-detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, certify::Root>, {closure@crates/uorust/src/certify.rs:1884:14: 1884:17}>"
+detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, certify::Root>, {closure@crates/uorust/src/certify.rs:1879:14: 1879:17}>"
 
 [[residue]]
 kappa = "ec590593c7df28918a514e8102fd0184fbc94616a4697679452ea48a31fa7677"
@@ -3386,7 +3521,7 @@ reason = "mir"
 detail = "mir::Ty: std::path::Path"
 
 [[residue]]
-kappa = "d017e0f4be55ad987510d8848a0829be46bb1647f3752274d2b8225f368e2d01"
+kappa = "fd5d1a289fca7ca3dcc6a94515d1789654f2399f74125071754addded3e7d18f"
 function = "uorust::certify::profile::Profile::recorded"
 reason = "mir"
 detail = "mir::Ty: std::path::Path"
@@ -3881,19 +4016,19 @@ detail = "mir::Ty: std::ops::RangeTo<usize>"
 kappa = "e69b494047df0de0474cd19bd1fd0f8b467f867b639f60d60fe50bd3a63abc2b"
 function = "uorust::embed::defined_float_intrinsics"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc349: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+detail = "mir::Operand::Constant: {alloc353: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 
 [[residue]]
 kappa = "bcfcb0fdc7be5af8f14bfd9c8dad1d118d2887b7816855fb6ad322fca464c482"
 function = "uorust::embed::defined_intrinsics"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc334: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+detail = "mir::Operand::Constant: {alloc338: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 
 [[residue]]
 kappa = "520427207441734718b88fdbf38d7648dcd8182ec0f9e49abc013bf5b066ccf5"
 function = "uorust::embed::defined_layout_queries"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc364: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+detail = "mir::Operand::Constant: {alloc368: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 
 [[residue]]
 kappa = "fa0b949c883de29ac1f28340729feb593944e35b0eb69196a5488f81d3e557a5"
@@ -4223,7 +4358,7 @@ detail = "mir::TerminatorKind::Call: uorust::embed::generic_parts, whose transla
 kappa = "c55e780bbdd5fed1280f58966b9f63fbf933e85e5043ceab3a04894f3eb9aa92"
 function = "uorust::embed::undefined_constructs"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc390: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
+detail = "mir::Operand::Constant: {alloc394: &std::sync::OnceLock<std::collections::BTreeSet<std::string::String>>}"
 
 [[residue]]
 kappa = "02aea09e67a6121deca36b2f63056e2fa30ba11499a45bc7d6a51686c68710d7"
@@ -4661,7 +4796,7 @@ detail = "mir::TerminatorKind::Call: std::boxed::Box::new_uninit"
 kappa = "908d4c720768e46449580df96033e99950a2ab33eb0ff15a285696bf3b9d773d"
 function = "uorust::lift::applied_path"
 reason = "mir"
-detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:5894:53: 5894:56}>"
+detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/lift.rs:5854:53: 5854:56}>"
 
 [[residue]]
 kappa = "33ae51eafe7ef753437daaddc58dad9deebbddfdd549653ad643b7ae74a310a4"
@@ -5156,7 +5291,7 @@ reason = "mir"
 detail = "mir::Ty: std::iter::Rev<std::vec::IntoIter<(std::string::String, std::string::String, std::string::String)>>"
 
 [[residue]]
-kappa = "545b9a78a7bcbb075d09675a47727905f2c5162b9228ed32677647918216437f"
+kappa = "9c3a3e326101ce67ecff01baed44d6c9f2fcb10e0da40133377915d6fa468973"
 function = "uorust::lift::lift_all"
 reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
@@ -5225,7 +5360,7 @@ detail = "mir::Ty: dyn std::ops::Fn(std::string::String) -> std::string::String"
 kappa = "3fd5a2e76e118b6b014781f731327612bea70554bc399226356cb2d0c15d0437"
 function = "uorust::lift::match_rest"
 reason = "mir"
-detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:9802:55: 9802:58}>"
+detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::MatchArm>, {closure@crates/uorust/src/lift.rs:9762:55: 9762:58}>"
 
 [[residue]]
 kappa = "f79963731017c0e6e1c26b5493ebfefbdcaeead9812eb39371e1c1c7f78e1222"
@@ -5318,12 +5453,6 @@ reason = "mir"
 detail = "mir::Ty: core::fmt::rt::Argument<'_>"
 
 [[residue]]
-kappa = "93d4813b3902b6b7a3fb87331e172fc4e92268ca75d8510cd9445faf11070b88"
-function = "uorust::lift::method_nat_checked_div"
-reason = "mir"
-detail = "mir::Ty: core::fmt::rt::Argument<'_>"
-
-[[residue]]
 kappa = "342efafd75b68bc40b15040302c203c956945ac139048d7342ff358a384ddfff"
 function = "uorust::lift::method_nat_checked_div_args"
 reason = "mir"
@@ -5384,7 +5513,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: std::boxed::Box::new_uninit"
 
 [[residue]]
-kappa = "73682db20316c17f224997601e0b563994570e40aee8a295168e2638e0dc7b41"
+kappa = "4552a99d93cad5166e622a6a592de0e1501c0572c780a3c88c88a39b3a851276"
 function = "uorust::lift::method_typed"
 reason = "mir"
 detail = "mir::Ty: core::fmt::rt::Argument<'_>"
@@ -5669,7 +5798,7 @@ detail = "mir::TerminatorKind::Call: uorust::lift::take_try, whose translation i
 kappa = "799816964ea0cdda583eb37dfbb25de865f1303fd7a738ef7c5ceba702b2ff33"
 function = "uorust::lift::try_in_struct"
 reason = "mir"
-detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::FieldValue>, {closure@crates/uorust/src/lift.rs:9228:58: 9228:61}>"
+detail = "mir::Ty: std::iter::Map<std::slice::Iter<'_, ast::FieldValue>, {closure@crates/uorust/src/lift.rs:9188:58: 9188:61}>"
 
 [[residue]]
 kappa = "894a892a4f74bbd1fdc2b4458d1ea80d69b3a6fe125cc563393bf9a46ae1b182"
@@ -6914,7 +7043,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: std::option::Option::map"
 
 [[residue]]
-kappa = "13b670770d426cf6f750a797e6194dc9659b384740ba56e9dd529e5c1e0811f6"
+kappa = "ff3f2c7e1072d0c86bfca2a0cbd3ea29fed032ca7f572690e40f627a06d3a99e"
 function = "uorust::mir::prove::candidates"
 reason = "mir"
 detail = "mir::Operand::Constant: the constant item mir::CANDIDATES"
@@ -7076,7 +7205,7 @@ reason = "mir"
 detail = "mir::ProjectionElem::Subslice"
 
 [[residue]]
-kappa = "2b3fdeb5996920ddf570274076cc525ff640993333f719474b8fc11a032421c6"
+kappa = "dbb5128d8e8dd86ef8745f6ed2bacbcfe90a9330a7c4ab6835b3c485b2bc01a6"
 function = "uorust::mir::stdlib::parse_table"
 reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
@@ -7109,7 +7238,7 @@ detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers woul
 kappa = "a52e07bf3cf71f0bb47d0620049df5db15379922c1410a447a682b7af77a6e4c"
 function = "uorust::mir::stdlib::table"
 reason = "mir"
-detail = "mir::Operand::Constant: {alloc1163: &std::sync::OnceLock<mir::stdlib::StdTable>}"
+detail = "mir::Operand::Constant: {alloc1167: &std::sync::OnceLock<mir::stdlib::StdTable>}"
 
 [[residue]]
 kappa = "47bcab9e837dab29d1ea09c2762342c564778078ae7bdca12f4b27fa4c7b36f1"
@@ -7160,7 +7289,7 @@ reason = "mir"
 detail = "mir::Ty: std::num::ParseIntError"
 
 [[residue]]
-kappa = "c739e27951bf399bee66ac0ae4cf581d9737f27d5dfb719d168c7a37bd1c0189"
+kappa = "01c757b8a822b5bfdfedc6be49ed9c64e6daf17c9c20fcec31a0b0bb669a02d7"
 function = "uorust::mir::verdict::Verdicts::parse"
 reason = "mir"
 detail = "mir::Ty: std::path::Path"
@@ -7724,7 +7853,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: <std::collections::BTreeMap as std::ops::Index>::index"
 
 [[residue]]
-kappa = "cce910e01d594f1915647b451ec3362da123e50042ebd5eab64a5f2c362f02f2"
+kappa = "af386be7e8f707d3e74aa8c3c5c58cd5d5d3385da271a2d9c75d035dac9c8e08"
 function = "uorust::project::project"
 reason = "mir"
 detail = "mir::Ty: project::Options"
@@ -7820,10 +7949,10 @@ reason = "mir"
 detail = "mir::Ty: dyn for<'a> std::ops::Fn(usize, &'a ast::RustType) -> ast::RustType"
 
 [[residue]]
-kappa = "e6c55013f92e01a8cb399ff30a2966b2304830dca6257afb1df354dad7f40d9d"
+kappa = "9a7588dcad6fa55260aace8e191b41164217dc230f5afdb9b58bb56837914b11"
 function = "uorust::project::within_limit"
 reason = "mir"
-detail = "mir::Operand::Constant: the constant item project::LEXLEAN"
+detail = "mir::Operand::Constant: the constant item project::LEXLEAN_TOML"
 
 [[residue]]
 kappa = "8dc88bd771106676e5f7cbff4fe0272c5aabb6ba15e27545959fdb18979e67cd"
@@ -7916,7 +8045,13 @@ reason = "mir"
 detail = "mir::Ty: K"
 
 [[residue]]
-kappa = "ad4ee9b0b835ee6086bf6036268b2ee24a06de03ea7b6d581a5c1c6ec015de14"
+kappa = "d7b9dfa1d7c48283c4e0c7bc87001ce0042a29051e7c5aa93f3a9ccaff5eefc5"
+function = "uorust::registry::crate_component"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: registry::crate_component::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphabetic"
+
+[[residue]]
+kappa = "f46fac89586481f7415274fde68138362726c1bca1d84078d42163abf7bc5c01"
 function = "uorust::registry::parse_spec"
 reason = "mir"
 detail = "mir::TerminatorKind::Call: core::str::<impl str>::split_once"
@@ -7966,14 +8101,14 @@ detail = "mir::Ty: dyn for<'a> std::ops::Fn(&'a str) -> std::option::Option<std:
 [[residue]]
 kappa = "29888b797d045591f8f9907adbf76a408c76eae1df9ab6ba14e511930728ca83"
 function = "uorust::wf::mentions"
-reason = "mir"
-detail = "mir::Ty: std::slice::Iter<'_, wf::Node>"
+reason = "collision"
+detail = "another function of the crate is also named uorustMentions"
 
 [[residue]]
 kappa = "784e85c78414194796d50778f05e2bb4fb8096a98018807da1d500d031c6296f"
 function = "uorust::wf::mentions_any"
 reason = "mir"
-detail = "mir::TerminatorKind::Call: <std::collections::btree_set::Iter as std::iter::Iterator>::any"
+detail = "mir::AggregateKind::Closure: wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions"
 
 [[residue]]
 kappa = "ad63b6c9e88f61283b6289a82a589966a0130e51bf2340f2c2b8ec9cab7e2323"
@@ -8012,10 +8147,52 @@ reason = "mir"
 detail = "mir::Operand::Constant: the constant item wf::Node::word"
 
 [[residue]]
-kappa = "144be536cd1b2e3e2af8c52d3ee25bd06ceeedf5752a471e096ebd94ecc76aa6"
+kappa = "ecab3224fbbb167d20e2d1da9228f9dbac1cb01315c9d3b3b1dbc758ade95041"
+function = "xtask::audit::Scan<'_>::next"
+reason = "type"
+detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
+
+[[residue]]
+kappa = "a67ce3ad9dad1fc9ba86b1950aba307a7898a0b470bc6c1bcb7d93dd1cc0f8ee"
+function = "xtask::audit::Scan<'a>::ends_in_string"
+reason = "type"
+detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
+
+[[residue]]
+kappa = "e866f78cefefbe86d73a90cf783421ab9a034e0d7d8f0f471f63563927f3d291"
+function = "xtask::audit::Scan<'a>::within"
+reason = "type"
+detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
+
+[[residue]]
+kappa = "3c3f7098081c44d176fce86f5f7a4c568cc653650f3b1bf2c5cb1384e4fd1c76"
+function = "xtask::audit::TestItem::read"
+reason = "mir"
+detail = "mir::Ty: audit::Scan<'_>"
+
+[[residue]]
+kappa = "41446ba2a55750fec6fb1679d32967cd3c557acc2f935c1c7d254a61bbaee227"
+function = "xtask::audit::TestItem::step"
+reason = "mir"
+detail = "mir::Verdict: a translation the verifier has not decided yet"
+
+[[residue]]
+kappa = "202dc501f184617101ed5dbda1ab387ebcc0a1d04a49c6b21b0450c82389bb1d"
+function = "xtask::audit::char_literal"
+reason = "mir"
+detail = "mir::Ty: std::str::Chars<'_>"
+
+[[residue]]
+kappa = "4d88ca5bbfc5c5d023d774173411ec2d7cf05abbe7aefabcc7d0231781f35fe9"
 function = "xtask::audit::effective_lines"
 reason = "mir"
 detail = "mir::Ty: std::str::Lines<'_>"
+
+[[residue]]
+kappa = "cec9ad780658e94bd40842944cfc2ab43f03edb71057924d4e5cd2abec5aac4e"
+function = "xtask::audit::kind_of"
+reason = "mir"
+detail = "mir::Ty: std::str::Chars<'_>"
 
 [[residue]]
 kappa = "62aa38b0a165fc315905b35a949d8478ae50eb7150319d6c153bf44ee73d728c"
@@ -8024,13 +8201,31 @@ reason = "mir"
 detail = "mir::Rvalue::Discriminant: a discriminant read as a value"
 
 [[residue]]
+kappa = "c8fa5f12f378c8691ef06bd6af0a41552b299a19cffdc7db6fd2e30bacf2944b"
+function = "xtask::audit::raw_opener"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric"
+
+[[residue]]
+kappa = "7ace7704dcbb9d32081d8f73e620e0ae539d27435a02deb520b265d0f871e37f"
+function = "xtask::audit::sanctioned"
+reason = "mir"
+detail = "mir::Ty: std::str::CharIndices<'_>"
+
+[[residue]]
+kappa = "06e89e019a8b60c26d7c47efd1c40628104815de4e3a8fc28393488bdfbde2c2"
+function = "xtask::audit::uncommented"
+reason = "mir"
+detail = "mir::Ty: audit::Scan<'_>"
+
+[[residue]]
 kappa = "b4e451ca423263800e95e846ce479c0bc775ca052cce108142c3672a830b5909"
 function = "xtask::bootstrap::dependency_updates_are_confined"
 reason = "mir"
 detail = "mir::Ty: serde_json::Value"
 
 [[residue]]
-kappa = "e21eaa0bb22efffd59cd786e91bf5e71e24492a6d7d3466f473eb3bbcc092640"
+kappa = "c7f465b417e31cda20c0b7774574c2145efdf8bcf484a6df7f79a49fc4d6d563"
 function = "xtask::bootstrap::docker_credentials_are_confined"
 reason = "mir"
 detail = "mir::Ty: std::str::Lines<'_>"
@@ -8042,10 +8237,28 @@ reason = "mir"
 detail = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
 
 [[residue]]
-kappa = "01d8e4f31fd96bd31df861c2e2e8db7c38a133d5d836e261458235a6bca1b377"
+kappa = "30bc8b508554437f91bacda73441e2580abdb952ee347bc781537f2a4d31dfeb"
+function = "xtask::bootstrap::private_scratch"
+reason = "mir"
+detail = "mir::Ty: std::str::Lines<'_>"
+
+[[residue]]
+kappa = "aa9f2e538cb4e3051647112fdf731e263aa73fa37a70bb0496078673fd9a31f7"
+function = "xtask::proof::binds"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: proof::binds::{closure#0}: type outside the lift: serde_json::Value"
+
+[[residue]]
+kappa = "235fbf54261e97de8a8518c32de15e77c522ed4e36a2490225247d1eccd3b19c"
 function = "xtask::scaffold::Capability::parse"
 reason = "mir"
 detail = "mir::Ty: dyn std::error::Error"
+
+[[residue]]
+kappa = "555d440d164f287a06826e1909b3cb8497463dc459dd3cc131455a98580f3928"
+function = "xtask::scaffold::id_is_well_formed"
+reason = "mir"
+detail = "mir::Verdict: a translation the verifier has not decided yet"
 
 [[residue]]
 kappa = "0761a008dd9aa083f6a933802b3cba2d1cbd08640b1e8e119af99498380843d5"
@@ -8504,7 +8717,7 @@ function = "uorust::register::Register::misstated"
 detail = "takes or returns toml::Value, a type of the toml crate with no LexLean model"
 
 [[foreign]]
-kappa = "f2a24b67d66fcc0126abee7c6a988d4abb6eba6a698c1913a29172302f809a69"
+kappa = "88c4a358f0fc3e60d1fec7db0cceac81afa24cd0eae409cbf5c6e11cd34da842"
 function = "uorust::register::Register::rows_of"
 detail = "takes or returns toml::Value, a type of the toml crate with no LexLean model"
 
@@ -8513,9 +8726,39 @@ kappa = "540ca4889f33ed9054727dce400ae758300dab2d48c9c078e5060ebca1967b6a"
 function = "xtask::bootstrap::compare_sdk_inventory"
 detail = "takes or returns serde_json::Value, a type of the serde_json crate with no LexLean model"
 
+[[foreign]]
+kappa = "ed85948bba3898cdd257b8a3f3f45913e7fff3086b02573815c873b0fd9cdf34"
+function = "xtask::proof::acceptance_digest"
+detail = "takes or returns Value, a type of the serde_json crate with no LexLean model"
+
+[[foreign]]
+kappa = "ca7d36c763a9ca1ce36e41dfd1d72f0d4c444108626ac3470653b8bef1ae2b97"
+function = "xtask::proof::text"
+detail = "takes or returns Value, a type of the serde_json crate with no LexLean model"
+
+[[foreign]]
+kappa = "f996c99c865c15c91814ba724569c89e000f9368c01f0606ac67012165dc4519"
+function = "xtask::proof::workspace_paths"
+detail = "takes or returns Value, a type of the serde_json crate with no LexLean model"
+
 [[effect]]
-kappa = "770ac4d9830c9579d0f73a4534fa6afd9f8b4813f06454732d2fbdf69dc26cdc"
+kappa = "ec7c81eaaa35e6f80a0f21189187cda5447828eb4001f7d6e5715afa5295d48e"
+function = "repo_conformance::meta::authorities_in_docs"
+effect = "Fs effect: std::fs::read_to_string"
+
+[[effect]]
+kappa = "7b64feec110610a2ffa3ef6e1d4e51933bb8514fccc8ab20be9000fcc325b3ba"
 function = "repo_conformance::meta::check_honesty"
+effect = "Fs effect: std::fs::read_to_string"
+
+[[effect]]
+kappa = "97ec6b47d01422c4de06152f6ddf9271985f86a0fba98eedf25948f267ab7364"
+function = "repo_conformance::meta::ledger_features"
+effect = "Fs effect: Path::is_file"
+
+[[effect]]
+kappa = "571f5e07cfa57dd0ff2ca274a26c68b47c4d134b6370a207109c2090ebb9c4cc"
+function = "repo_conformance::meta::open_in_docs"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
@@ -8579,7 +8822,7 @@ function = "uorust::bridge::elaborate"
 effect = "Process effect: std::process::Command::new"
 
 [[effect]]
-kappa = "8716cece9f6d4b84d10271922edeb43a67b09fbdf153486c7f71682aeccbfd12"
+kappa = "945b9ae956bde176b45ab8be1d3a04e0bd46a1df287c1afb10aad268e857f08d"
 function = "uorust::bridge::project"
 effect = "Fs effect: Path::exists"
 
@@ -8604,7 +8847,7 @@ function = "uorust::bridge::write_shallow"
 effect = "Fs effect: std::fs::create_dir_all"
 
 [[effect]]
-kappa = "bbc633dc637d1d1ca9aa67f9d62e22d4415b25155afe203a159b4421ae623c0a"
+kappa = "0d30eca03f1d4dd7bf89e3b4dd10062cecf06e8ede3db28859ae02bf77bb2c64"
 function = "uorust::certify"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -8624,9 +8867,9 @@ function = "uorust::certify::Profile::export_roots"
 effect = "calls uorust::certify::modules, which performs a Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "532df9ef8a960ff3b7cc58c521d1b37b9ea0cf663873bcdc8cecdf7acd0b0af6"
+kappa = "af6de130f4081cbbf32453101cc870550d700cb81436092bcf01099df3083045"
 function = "uorust::certify::admit_roots"
-effect = "Fs effect: Path::exists"
+effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
 kappa = "156c60265cd402626171386718412165c277d7e6a81062051ca01d67d21a4ad9"
@@ -8694,9 +8937,9 @@ function = "uorust::certify::copy_tree"
 effect = "Fs effect: std::fs::create_dir_all"
 
 [[effect]]
-kappa = "c8a676e73f81c73062b19e8c716a8b522db9c19cccf8ae983773eae0d6fa5a25"
+kappa = "5a0083085af65e6660590dddf9d3a7b86d5fb066cfa6dcdb81aed60d93aff590"
 function = "uorust::certify::diagnose"
-effect = "Fs effect: Path::exists"
+effect = "Process effect: std::process::Command::new"
 
 [[effect]]
 kappa = "63f13513b57ad82eb9bb8cb76cbbadd29d2f750cabd5296d6f81be8fd6ec6f75"
@@ -8739,12 +8982,12 @@ function = "uorust::certify::modules"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "5177a716da1371557a705d96571ca0bab5dabc3edfe0d8521d0606813e6ec7b2"
+kappa = "a0a21b449eed11ceaff44e2469f3e6fbdb7417cdb935482e5eb3e6268993f569"
 function = "uorust::certify::package_edition"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "800877b4d07cde952a828fb06b887c2e34b521d0befe9923cacbef99cf0e425b"
+kappa = "aca09fedb306c1d18b683f558e2a469ed2ec9a9bb961100e66fd49b6a7cd78b5"
 function = "uorust::certify::package_rows"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -8759,17 +9002,17 @@ function = "uorust::certify::production"
 effect = "Fs effect: std::fs::write"
 
 [[effect]]
-kappa = "a091db36e1f7ea60e757a85d9eca8821ad85c09d27695e4efb18e7abbe7c9c53"
+kappa = "edade35e3d95b8c551536c2f91e5c2d79faaab5a23352ef8ea53c9d5cd16cacb"
 function = "uorust::certify::production_build"
-effect = "Fs effect: Path::exists"
+effect = "Fs effect: std::fs::create_dir_all"
 
 [[effect]]
-kappa = "edae880ad5e53692b200a72ac7fb6843521fa7acb319b93e74ae9f79a9bf8af8"
+kappa = "337f694becec063a6f9ca07fd94f0423f0f10130b3df4b0f452a06acd153163a"
 function = "uorust::certify::profile::Profile::kept"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "9c74777feb27cd9270785830106acf5491cbf9a3d18982c4a63e35965e337dba"
+kappa = "942953110ab5347de94bfa52576005d5da7da95dccd1163bac89d3d5b19ad439"
 function = "uorust::certify::profile::Profile::of_workspace"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -8784,12 +9027,12 @@ function = "uorust::certify::profile::Profile::resolve"
 effect = "calls uorust::certify::profile::Profile::of_workspace, which performs a Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "f1d9d4a6a1249d276e499f25e4e0e973db3877786dbc7c02d3877c227b0d8352"
+kappa = "ed967a2ec7a7c813db9281f14ae8fc6b6c1ec0581914be8a2340841ab02b19c3"
 function = "uorust::certify::project_files"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "ad99276ed6c8744cc32436f978852f6cf8653731fd37f647d170b5200a3f4859"
+kappa = "21cc291ffe36c81d6899f6edd21c84f75adfcb079c5206b708a0be14bdd3a9e0"
 function = "uorust::certify::project_identity"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -8804,14 +9047,14 @@ function = "uorust::certify::source_packages"
 effect = "Fs effect: Path::canonicalize"
 
 [[effect]]
-kappa = "2e5bdd2a7026cfd00fe406eaf0c8443748b23f8885fb054da8a8f33bfdebf757"
+kappa = "e163c78a375ae459ebcd5bb2ac4bc68462dc266b41a7cd27da30aa85b8090668"
 function = "uorust::certify::source_roots"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "a3d6bed9ec7d71a5e7f385f6b0d6500e88dcb1810eac34f6f84ac6aebc74ce87"
+kappa = "c15c8dae66a6cd6cd794f557b450d70103ac562bb3324e5de0b403dd7aa4edd3"
 function = "uorust::certify::sync"
-effect = "Fs effect: Path::is_file"
+effect = "Env effect: std::env::current_dir"
 
 [[effect]]
 kappa = "22c14ae28fee924a57a61f02104c87c8cbed4e9e0c0e7a4e5e2225717d258d16"
@@ -8874,7 +9117,7 @@ function = "uorust::embed::dir_paths"
 effect = "Fs effect: std::fs::read_dir"
 
 [[effect]]
-kappa = "d9703b92acc75c1e231987fbffbd0951f4d56cd027962c89bdca402cc96b829b"
+kappa = "646c7ed17786d7f91c59ae8aef16f8620dad81418c7120c483c2c6e2ee481464"
 function = "uorust::embed::dump_target"
 effect = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::read_to_string"
 
@@ -8944,9 +9187,9 @@ function = "uorust::embed::read_text"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "7fe20590f650b5702ff47a021f1c5fcfb0ff1df2da2cfa24a079f7a9a4408375"
+kappa = "09268171d9c130f39707221f7fae1051fd3518da001c1c6c2590eb9b7c47caa7"
 function = "uorust::embed::replace_dir"
-effect = "Fs effect: Path::exists"
+effect = "Fs effect: std::fs::create_dir_all"
 
 [[effect]]
 kappa = "5a9024e546384ce7f22379cbfe96de27f2dcd3addffb7d53ab644792eaff033c"
@@ -8962,6 +9205,16 @@ effect = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::r
 kappa = "68c836d725899ff8d908edb8d45d23ce4ee57badeac8d05e44a84ceb4166cb66"
 function = "uorust::embed::stable_and_safe"
 effect = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::read_to_string"
+
+[[effect]]
+kappa = "31397da33ebb397500464bb6966ee33df0e45e9357697bc54e350bbec0e1e3bd"
+function = "uorust::error::owned"
+effect = "Fs effect: std::fs::symlink_metadata"
+
+[[effect]]
+kappa = "303a290ae4f263086789f6d8eaf287cf95595149e26f162a7eac1327a637b915"
+function = "uorust::error::remove_owned"
+effect = "Fs effect: std::fs::symlink_metadata"
 
 [[effect]]
 kappa = "009bc569ef96c1c69ab924208024b483871586da163f2a5a3074406f637b26e9"
@@ -8989,7 +9242,7 @@ function = "uorust::ingest::package"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "db02a4198f33a97725b00beb35f4e09beb6b97e62853e27c3272567b3f769ce9"
+kappa = "0918af771636869b1562446b26e5f842c7fcd6a1a01f3f8ac70639962766c9c9"
 function = "uorust::ingest::read_toml"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -9039,7 +9292,7 @@ function = "uorust::main"
 effect = "calls uorust::run, which reaches an effect"
 
 [[effect]]
-kappa = "1d4728416233ca023598f300a07628058aa847ba8b97d499f267998e5aad1449"
+kappa = "adc467e78b44a2d64848bb78abd5c915932abd7416178a36acedcec31919e4db"
 function = "uorust::mir::core::census"
 effect = "Fs effect: Path::is_dir"
 
@@ -9054,7 +9307,7 @@ function = "uorust::mir::core::core_decls"
 effect = "calls uorust::mir::core::library_decls, which performs a Fs effect: Path::is_dir"
 
 [[effect]]
-kappa = "5573a0d8f147d67ae7619ef4af438be9ad293e24dfca683f73643cb3fb6bbf25"
+kappa = "a8844044aedf11cf42262f205a9f7242c94ff0c7915e30e13e3ed2e5a6bd9e70"
 function = "uorust::mir::core::core_regressions"
 effect = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::read_to_string"
 
@@ -9079,12 +9332,12 @@ function = "uorust::mir::core::summarize_core_register"
 effect = "calls uorust::mir::core::summarize_register, which performs a Fs effect: std::fs::write"
 
 [[effect]]
-kappa = "685dc2ea1796dfa95ff8326a83a07b91490819ba8102bc44466ca426b11037cd"
+kappa = "3e7e196b5f98c52fb48ece270391a0dcdb1735c1b0da485603ed815633d56d51"
 function = "uorust::mir::core::summarize_register"
 effect = "Fs effect: std::fs::write"
 
 [[effect]]
-kappa = "612a4671b6886ec214f0fdd44372788ad58c08c3bbbf6eef2bb8445ee612444b"
+kappa = "1d5e5a6d5e9ee6e03baa6ac49a53c0d3955679335a61f6e1d0fd2b9e8e45a0e2"
 function = "uorust::mir::core::unembedded"
 effect = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::read_to_string"
 
@@ -9139,7 +9392,7 @@ function = "uorust::mir::link::CoreLink::trait_constant_type"
 effect = "Fs effect: Path::is_file"
 
 [[effect]]
-kappa = "6084d59247771ad583d4277b04004099e9a9979c234cd1e22117c220b9ac9a0d"
+kappa = "e10a1235d4d1e03d419a41896edf141bf281f78c64f90afd5d75bc0e3a88e529"
 function = "uorust::mir::load"
 effect = "Fs effect: Path::is_dir"
 
@@ -9159,7 +9412,7 @@ function = "uorust::mir::prove::write_scratch"
 effect = "Fs effect: Path::is_dir"
 
 [[effect]]
-kappa = "b8756c115a08a1884830664a0b4b635830ebb50d335b82b0a55a1c11e3587832"
+kappa = "edbd7359ce07a9e17b4c29ab3dd5836114c4bd83eaab18287b65d95c87df1fc1"
 function = "uorust::mir::record_layouts"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -9184,7 +9437,7 @@ function = "uorust::mir::verdict::Verdicts::read"
 effect = "Fs effect: Path::is_file"
 
 [[effect]]
-kappa = "e834d8e8ffb4055e80a8ebfb7d311ab8cb7c73ff317f0e0abebc54fae07e4ba5"
+kappa = "501eda56ba5ffef0b51ce3f09bda3c7daae4f1d0d1c865136d4cf00fe5ee207b"
 function = "uorust::names::default_features"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -9197,6 +9450,11 @@ effect = "Fs effect: std::fs::read_to_string"
 kappa = "7414da0d9aac08b041173818e07297b05274322d4a1f9654e85ef44eed4eff80"
 function = "uorust::options"
 effect = "calls uorust::default_name, which performs a Fs effect: Path::canonicalize"
+
+[[effect]]
+kappa = "a9b9a2be1e51916e0c15eebd0134b36033ef9df0f513c0b5e68cbadc6c655abb"
+function = "uorust::owned_outputs"
+effect = "Fs effect: std::fs::symlink_metadata"
 
 [[effect]]
 kappa = "766f849a92b47a44b68232e0127c0de35e97c2899d447efe58ff8bd9e3ddff1f"
@@ -9219,12 +9477,12 @@ function = "uorust::queue::module_files"
 effect = "Fs effect: std::fs::read_dir"
 
 [[effect]]
-kappa = "44de6b8a283ca4477b9ce0aecbe54936f8fec0b359cee4f0f8c4baf6c9cd2eac"
+kappa = "00fea684ab04f9424d6af75612812b71110373c13e0c2db45b97cd811a016d2d"
 function = "uorust::queue::retractions"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "651ba8bb5fdeaaf1984f5e384ad7438227898cd39bc72819ed36735e2597edb9"
+kappa = "67ceb115a425263b2393c9cc66524d2bd3bbb3227db809358e9a9542047bc278"
 function = "uorust::queue::rows"
 effect = "Fs effect: std::fs::read_to_string"
 
@@ -9264,12 +9522,12 @@ function = "uorust::registry::layouts"
 effect = "Fs effect: std::fs::create_dir_all"
 
 [[effect]]
-kappa = "558735fee0a0b0c82ed2627191563e87698185de246fe1a31e903060e7b4145e"
+kappa = "f3cb42d28ee05d0dabd48f4c809936e584c52817d7930e5b62c4aef4054b265e"
 function = "uorust::registry::lib_name"
 effect = "calls uorust::embed::read_text, which performs a Fs effect: std::fs::read_to_string"
 
 [[effect]]
-kappa = "0baab4a6dce7e8feb6c75916d823850d8333acfd33eaa9ec7d42b66b90c9d36f"
+kappa = "28ac475b0f4458f8385f8157a84397a2bfc7777b6e4439b3f94cd789e3d61e6e"
 function = "uorust::registry::lift_crate"
 effect = "Env effect: std::env::temp_dir"
 
@@ -9289,12 +9547,12 @@ function = "uorust::registry::verify_differential"
 effect = "Fs effect: Path::is_file"
 
 [[effect]]
-kappa = "4cba5b80fc27039da4e001fa0a35905460511834d81d8de0818bc6fd10a4afe3"
+kappa = "9472f95560566ed2082b097862b016f1eadb23f895cbbc64f6e14aac04d2aac2"
 function = "uorust::run"
 effect = "calls uorust::bridge::verify, which performs a Process effect: std::process::Command::new"
 
 [[effect]]
-kappa = "ce6f8dd4adf0ec5c3dc1f01bc3d23d181a7c72f73a80b9eb920dddbb64423b7d"
+kappa = "c6c3c8e2e25ccad2eccb3fe9d2d0992803c59c22f0e40e04acabc0ab646e297e"
 function = "uorust::write"
 effect = "Fs effect: Path::is_file"
 
@@ -9309,7 +9567,7 @@ function = "xtask::audit::audit_deferral"
 effect = "Fs effect: Path::exists"
 
 [[effect]]
-kappa = "41ba29c50565c0824627d9dd1473a3ce82f8de7e69243395e192b05122735f08"
+kappa = "6f15e1411a9ef5775a12480ee120eba325f8a64acf99e5fb27e85af4d8709c17"
 function = "xtask::audit::audit_limits"
 effect = "calls xtask::audit::shipped_sources, which performs a Fs effect: Path::exists"
 
@@ -9334,9 +9592,9 @@ function = "xtask::audit::shipped_sources"
 effect = "Fs effect: Path::exists"
 
 [[effect]]
-kappa = "52aa49c6ccd7b4288bab3ff0338c68e3cb70583e22d4cfbe87de93acc019c0fe"
+kappa = "dd35e9dd59e167e9c8bcb3973db142a9bae9a13310f0563e7545b1ca72397f1d"
 function = "xtask::bootstrap::audit"
-effect = "Fs effect: Path::exists"
+effect = "calls xtask::bootstrap::audit_with, which performs a Fs effect: Path::exists"
 
 [[effect]]
 kappa = "9d02e230cbfa33e48d13a76fbc1f889a2f20a586ced4bcc195c4f5efecf0d277"
@@ -9354,6 +9612,11 @@ function = "xtask::bootstrap::audit_sdk_inventory"
 effect = "Env effect: std::env::var_os"
 
 [[effect]]
+kappa = "32381c67f98189fc10ef14606ef882a021b8636e01d5f9f7f1ca24176ef6b478"
+function = "xtask::bootstrap::audit_with"
+effect = "Fs effect: Path::exists"
+
+[[effect]]
 kappa = "04758ae9755a95b9dcd6411b21297cc0e7ffb462f65e7b357f4c17fd8e7ad571"
 function = "xtask::bootstrap::read"
 effect = "Fs effect: std::fs::read_to_string"
@@ -9369,9 +9632,54 @@ function = "xtask::check_model"
 effect = "Fs effect: std::fs::write"
 
 [[effect]]
-kappa = "2a39e42ecb9cab1289762445f968670f7c1494a51249770914ea755955aa9a2b"
+kappa = "d06e88e3f790bb9f6ce95524614086da0a5387bfd51c3637c0ea1ba2573d3ba7"
 function = "xtask::main"
 effect = "Env effect: std::env::args"
+
+[[effect]]
+kappa = "6d5c7898d04bb97d1ec6d3b65b0e6aa44f1cd42bb886ce93d9cf9d74189d32a3"
+function = "xtask::proof::check"
+effect = "calls xtask::proof::observe, which performs a Fs effect: std::fs::read"
+
+[[effect]]
+kappa = "cc7a7c015834ac41a03af3894165119ec1b3c2a60012d0b67814bcac074c341a"
+function = "xtask::proof::inputs"
+effect = "Fs effect: std::fs::read"
+
+[[effect]]
+kappa = "a54ca98e6b61aa9f42c4457ce6835116c029ae46314b7cf1d62922b6457284c9"
+function = "xtask::proof::install"
+effect = "Fs effect: Path::exists"
+
+[[effect]]
+kappa = "082718b4832c3f75f172d18a4ce05363b78620cc401ec0d56bff0de65358d7fc"
+function = "xtask::proof::keep"
+effect = "calls xtask::proof::inputs, which performs a Fs effect: std::fs::read"
+
+[[effect]]
+kappa = "0d3e3f3c6dc66c99b80f39406572a4307557c127ffd6b8ea1e3196153783116c"
+function = "xtask::proof::observe"
+effect = "Fs effect: std::fs::read"
+
+[[effect]]
+kappa = "07c8cc1dff40bd9f29e46f249723481f23dffc7eef3843f4442d0245f515dde0"
+function = "xtask::proof::read_kept"
+effect = "Fs effect: std::fs::read"
+
+[[effect]]
+kappa = "f32188c7083f4a627e4e7661b27553dd15938cefcffb3330e9c40921685aa5e0"
+function = "xtask::proof::reuse"
+effect = "Env effect: std::env::var"
+
+[[effect]]
+kappa = "9904a09b24451555671ce19e869d4c46feee77c9effa3f42f20190de763eca5d"
+function = "xtask::proof::reuse_with"
+effect = "calls xtask::proof::check, which reaches an effect"
+
+[[effect]]
+kappa = "57a6a12b0378131070dfd4fdaf15276df9ad469585d7379576e79ba435831040"
+function = "xtask::proof::run"
+effect = "Process effect: Command::new"
 
 [[effect]]
 kappa = "630582ab12fcde0d16ee2dd9d552369da07720787c88321b19c3ecdc4cf2783e"
@@ -9389,6 +9697,11 @@ function = "repo_conformance::meta::HonestyReport::is_clean"
 definition = "Behavior::honestyReportIsClean"
 
 [[lifted]]
+kappa = "185b08c9a364965d38820a1e32fe34ffb307f74c96cac9f6d7e168805abfc7f4"
+function = "repo_conformance::meta::names_id"
+definition = "Behavior::namesId"
+
+[[lifted]]
 kappa = "814866982c92ee41bac4de4a350ea9c6db4d882b26afa59bbde861cf121cdd3e"
 function = "repo_conformance::runner::SuiteReport::ids"
 definition = "Behavior::suiteReportIds"
@@ -9404,7 +9717,7 @@ function = "repo_model::Model::check_authorities"
 definition = "Behavior::repoModelModelCheckAuthorities"
 
 [[lifted]]
-kappa = "d37ec42be224bca4168343264b85c21c8660f90c8bb97f780ee1c44bc847e7af"
+kappa = "5ffa56f3874d12a3fe2aa34d980b1eba99337284756c120e456b4308049f4990"
 function = "repo_model::Model::check_ids"
 definition = "Behavior::repoModelModelCheckIds"
 
@@ -9414,12 +9727,17 @@ function = "repo_model::ModelError::fmt"
 definition = "Behavior::modelErrorFmt"
 
 [[lifted]]
+kappa = "e6ec5b45c22f3de91fa9a52218227f9502c696b9ef2a7e66b2f2f73f55b424a5"
+function = "repo_model::id_is_well_formed"
+definition = "Behavior::repoModelIdIsWellFormed"
+
+[[lifted]]
 kappa = "b6024fa2fdeeaaec0d5a81b45b498c410127f8771d76e6e257f453494bfdd8d6"
 function = "repo_model::registry::Ids::get"
 definition = "Behavior::idsGet"
 
 [[lifted]]
-kappa = "d260f019dcf7e44d78ca9541fedd2b033d7fa448dc8a62e3ea426891d23bda5b"
+kappa = "9b1b6b213f70c5d6007f1c69b47ae7d630f67dbf8a1283e9219bbc2d553f9b63"
 function = "repo_model::registry::Ledger::check"
 definition = "Behavior::ledgerCheck"
 
@@ -9476,17 +9794,17 @@ definition = "Behavior::rustExprKind"
 [[lifted]]
 kappa = "5ac3288bea91e581db1dbebdf834343cde670e1f29b59285a0f6cb0be38e3cf7"
 function = "uorust::ast::Scan::all"
-definition = "Behavior::scanAll"
+definition = "Behavior::uorustScanAll"
 
 [[lifted]]
 kappa = "df8b6f89a46f17a6275ac4522d5c6558831fe59f4107a53ad819db49633b9cff"
 function = "uorust::ast::Scan::none"
-definition = "Behavior::scanNone"
+definition = "Behavior::uorustScanNone"
 
 [[lifted]]
 kappa = "aa37e46cfde8073a0ad39b836fa638fe3400b453f93bb82a2261c3ff88ba3cf4"
 function = "uorust::ast::Scan::then"
-definition = "Behavior::scanThen"
+definition = "Behavior::uorustScanThen"
 
 [[lifted]]
 kappa = "eb213c22977e2c3ba707a44502b9d47ef21dced88a23067d8e971747397394f3"
@@ -11009,7 +11327,12 @@ function = "uorust::wf::part_of"
 definition = "Behavior::partOf"
 
 [[lifted]]
-kappa = "9346353461b2c4a2dd668dfd893d7aa8d476c254091e85b36f5232caf4f60a7a"
+kappa = "17c3e138b3a2af3990f29b6020b0337688eaac9b3fe729fc38a896102b430f40"
+function = "xtask::audit::TestItem::at"
+definition = "Behavior::testItemAt"
+
+[[lifted]]
+kappa = "2876a699a9225a73208eef753335a2a693d19e703c6246b41295484b8df0d50d"
 function = "xtask::bootstrap::action_reference_is_pinned"
 definition = "Behavior::actionReferenceIsPinned"
 
@@ -11019,12 +11342,17 @@ function = "xtask::bootstrap::content_matches"
 definition = "Behavior::contentMatches"
 
 [[lifted]]
+kappa = "26ff7aef637fce34d1b4d3602a44042e2a4d7195796c55a9db6a1356c605493e"
+function = "xtask::bootstrap::floats"
+definition = "Behavior::xtaskFloats"
+
+[[lifted]]
 kappa = "c35a803fb333caca79a512c37a85551fd754049b9127f28dffaf5fb376a71f9b"
 function = "xtask::bootstrap::immutable_image"
 definition = "Behavior::immutableImage"
 
 [[lifted]]
-kappa = "c6c2b8d047434b8cfa7e493d986adf4aa08e68f912b5dd80b89213dd3396ba39"
+kappa = "d86f100a893bc87071052f82ff391060283e2391105eb1f7bcd96a1a2d21fed4"
 function = "xtask::bootstrap::native_coverage_is_complete"
 definition = "Behavior::nativeCoverageIsComplete"
 
@@ -11049,9 +11377,29 @@ function = "xtask::bootstrap::update_preserves_project_content"
 definition = "Behavior::updatePreservesProjectContent"
 
 [[lifted]]
+kappa = "419f69db9dcb2be70591e4017afc6d0c7a07fe28cc36068fffbee6e4af5dc3fb"
+function = "xtask::bootstrap::uses_reference"
+definition = "Behavior::usesReference"
+
+[[lifted]]
 kappa = "30497fdb1dad1ab60d11b8b916e1755cd7b9afb0f4302bd74ceff27267db4d3c"
 function = "xtask::bootstrap::workflow_history_is_complete"
 definition = "Behavior::workflowHistoryIsComplete"
+
+[[lifted]]
+kappa = "767665080a8e832189946d379357baf73a8c2b905433fddfe1b9c00a7df9a52f"
+function = "xtask::proof::hex"
+definition = "Behavior::hex"
+
+[[lifted]]
+kappa = "033beba02e07198289969c4b79780b11434a6a1abbd0193d80812ab43520b2ca"
+function = "xtask::proof::is_id"
+definition = "Behavior::isId"
+
+[[lifted]]
+kappa = "e2d0a4cad842282e7677de54d82f8b1e6815ede10303f32e500aab1c5403e95a"
+function = "xtask::proof::same"
+definition = "Behavior::same"
 
 [[lifted]]
 kappa = "8f19c5063aee90357f93316cddddd4883fecfd9d02dfd33e95aa9f5134fe1e35"
@@ -11064,11 +11412,6 @@ kappa = "8c7cbbe7dd415ab59419adbf4d2e52a4d8bffd0fa5df54960e958cc8d0aad8d8"
 function = "xtask::scaffold::Capability::test_name"
 definition = "Behavior::xtaskCapabilityTestName"
 divergence = "to_lowercase lowers every letter the Unicode case table maps; the lift lowers the ASCII letters only, since no Unicode case table is bound in LexLean or the SDK, so the two differ on text holding a non-ASCII letter that has a lowercase form"
-
-[[lifted]]
-kappa = "7984e8055d9d535423a5230f7a717636cb06521807fef8c1d43f1be280f781f4"
-function = "xtask::scaffold::id_is_well_formed"
-definition = "Behavior::idIsWellFormed"
 
 [[lifted]]
 kappa = "d10d4766daa531c71faf902d093a4e0422b081630bcd3c97dd11318f57c3665b"
