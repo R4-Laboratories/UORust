@@ -144,7 +144,8 @@ sets = ["sdk", "manifests", "workspace"]
 # UE-20 (crates/conformance/tests/factory.rs) checks this component, SM-05
 # (self_model.rs) reads the brand's foundation stylesheet, a CLI test runs
 # scripts/hooks/passes.py, the script suite runner (crates/conformance/tests/
-# ci.rs) runs every suite under scripts/, SM-07 (browser_acceptance.rs) loads
+# ci.rs) runs every suite under scripts/ (scripts/ci/test-lane-push.sh runs the
+# hooks in scripts/hooks/), SM-07 (browser_acceptance.rs) loads
 # bootstrap/acceptance-result.test.mjs and the site modules it imports, the
 # R2 meta-check (crates/conformance/src/meta.rs)
 # reads VERIFICATION.md and ANALYSIS.md where they exist, and UE-18
@@ -160,7 +161,7 @@ inputs = [
   "VERIFICATION.md",
   "ANALYSIS.md",
   "scripts/ci/",
-  "scripts/hooks/passes.py",
+  "scripts/hooks/",
   "scripts/release/",
   "scripts/self-model/",
   "bootstrap/acceptance-result.test.mjs",
@@ -172,7 +173,7 @@ inputs = [
   "@base:frontier.toml",
   "@base:crates/certified/manifest.toml",
 ]
-untouched = "the site other than the three modules SM-07 loads, the brand other than its foundation stylesheet, scripts other than scripts/ci/, scripts/release/, scripts/self-model/ and scripts/hooks/passes.py, the documents other than CONFORMANCE.md, README.md, VERIFICATION.md and ANALYSIS.md, the parent's files other than its register and manifest"
+untouched = "the site other than the three modules SM-07 loads, the brand other than its foundation stylesheet, scripts other than scripts/ci/, scripts/release/, scripts/self-model/ and scripts/hooks/, the documents other than CONFORMANCE.md, README.md, VERIFICATION.md and ANALYSIS.md, the parent's files other than its register and manifest"
 
 [[obligation]]
 name = "deny"

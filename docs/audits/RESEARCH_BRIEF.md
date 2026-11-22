@@ -75,8 +75,16 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 - **GAP-GOV-01** CRITICAL, M. GOVERNANCE.md:7 requires `just vv` and owner
   approval; live ruleset has no required checks, 0 approvals, admin/team bypass;
   no `.github/CODEOWNERS`; README.md:240 says "Enforced on PRs". CONFIRMED (R1).
-- **GAP-GOV-02** MAJOR, M. LANES.md:51-57 and `scripts/hooks/lane-push.sh:24`
-  push lanes straight to `main`, contradicting GOVERNANCE.md. CONFIRMED (R1).
+- **GAP-GOV-02** MAJOR, M. LANES.md:21-30 (cited as :51-57 in R1) and
+  `scripts/hooks/lane-push.sh:24` push lanes straight to `main`, contradicting
+  GOVERNANCE.md. CONFIRMED (R1). **RESOLVED** (Sprint 3, C5): `lane-push.sh:38`
+  pushes `lane/<n>`, never `main`, with no force; only a first push (the remote
+  has no branch, `:32`) rebases onto `origin/main`, so CI's regeneration
+  commits on the branch are never dropped; `:46` opens a draft pull request,
+  which the owner reviews and merges (LANES.md:19-51). The pre-push hook gates
+  `lane/*` as it gates `main` (`scripts/hooks/push-base.sh:24`,
+  `pre-push:24`). `scripts/ci/test-lane-push.sh` (13 scenarios against a
+  temporary bare remote) fails under each of 11 planted defects.
 - **GAP-GOV-03** MAJOR, M. Release jobs (release.yml:89,165,240,271) have no
   protected environment; no `release` environment exists; release is fully
   automatic, contradicting VERIFICATION.md:82. CONFIRMED (R1).
@@ -351,7 +359,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-GATE-03 | GATE | MAJOR | S | yes | RESOLVED |
 | GAP-GATE-04 | GATE | MAJOR | S | yes | RESOLVED |
 | GAP-GATE-06 | GATE | MAJOR | M | no | CONFIRMED |
-| GAP-GOV-02 | GOV | MAJOR | M | no | CONFIRMED |
+| GAP-GOV-02 | GOV | MAJOR | M | no | RESOLVED |
 | GAP-GOV-03 | GOV | MAJOR | M | yes | CONFIRMED |
 | GAP-GOV-04 | GOV | MAJOR | M | no | CONFIRMED |
 | GAP-LIFT-02 | LIFT | MAJOR | S | no | CONFIRMED |
