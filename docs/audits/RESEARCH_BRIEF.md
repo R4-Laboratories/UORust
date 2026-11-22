@@ -349,8 +349,29 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 - **GAP-TEST-04** MAJOR, M. No byte golden for `embed_project`
   (embed.rs:4092), bridge project/verify, `layouts.json`, certify manifest render
   (CRATE-22..27). PARTIAL (R1).
+  **RESOLVED** (Sprint 4, C12c) for embed, the bridge's project and layouts,
+  each value read from a run in the SDK image; each plant fails its test
+  (`TEMPLATE-VERIFICATION.md`, TEST-04):
+  - `embed.rs` `platform_tests` (:6763): `embed_project_is_byte_stable`, the
+    sorted paths and sha256 of `embed_project("core", &[], {}, MAX_FILE_BYTES)`;
+  - `bridge.rs` `tests` (:1911): `project_is_byte_stable`, the bridge's project
+    of `tests/fixtures/core`'s `bool` dumps and their shallow translations, and
+    `verify_refuses_a_missing_or_malformed_state_before_lexlean`;
+  - `layouts.rs` `tests` (:1327): `a_kept_layout_file_round_trips_byte_for_byte`,
+    over `tests/fixtures/layouts/sample.json` read at run time, and
+    `tests/cli.rs` `layouts_of_no_aggregate_ask_for_nothing_ue_19`, which
+    compares the empty `layouts.json` byte for byte.
+  Still open: the success path of `bridge::verify`, which needs `lexlean` and
+  Lean, so only the SDK can run it.
 - **GAP-TEST-05** MINOR, M. Error Display texts and CLI messages unpinned
   (error.rs:69-122; main.rs:564-1053). PARTIAL (R2).
+  **RESOLVED** (Sprint 4, C12c). `error.rs` `tests` (:162):
+  `every_error_reads_as_documented`, every one of the 12 variants'
+  `to_string()`, with an exhaustive match. `tests/cli.rs`:
+  `an_error_is_printed_after_the_uorust_prefix`,
+  `a_malformed_link_is_refused_by_its_text`,
+  `project_and_check_print_what_they_did`. The absent-manifest ratchet text is
+  the existing pin in `tests/certify.rs`.
 - **GAP-TEST-06** MAJOR, L. CI scripts that write `main` have no hermetic test:
   push.sh, push-branch.sh, merge-main.sh, generate-loop.sh, land-certified.sh,
   release writers, mir scripts, installers, hooks; several tests run only in CI,
@@ -511,7 +532,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-TEST-01 | TEST | MAJOR | L | no | RESOLVED |
 | GAP-TEST-02 | TEST | MAJOR | L | no | RESOLVED |
 | GAP-TEST-03 | TEST | MAJOR | L | no | RESOLVED (layout-dependent lowering open) |
-| GAP-TEST-04 | TEST | MAJOR | M | no | PARTIAL |
+| GAP-TEST-04 | TEST | MAJOR | M | no | RESOLVED (`bridge::verify` success path open, SDK-only) |
 | GAP-TEST-06 | TEST | MAJOR | L | no | PARTLY RESOLVED |
 | GAP-DEPS-01 | DEPS | MINOR | S | no | CONFIRMED |
 | GAP-DOCS-03 | DOCS | MINOR | S | no | PARTIAL |
@@ -535,7 +556,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-SEC-08 | SEC | MINOR | M | no | RESOLVED |
 | GAP-SEC-10 | SEC | MINOR | M | no | CONFIRMED |
 | GAP-SEC-11 | SEC | MINOR | S | no | PARTIAL |
-| GAP-TEST-05 | TEST | MINOR | M | no | PARTIAL |
+| GAP-TEST-05 | TEST | MINOR | M | no | RESOLVED |
 | GAP-TEST-07 | TEST | MINOR | S | no | CONFIRMED |
 | GAP-DEPS-02 | DEPS | OBS | S | no | PARTIAL |
 | GAP-DEPS-03 | DEPS | OBS | S | no | PARTIAL |

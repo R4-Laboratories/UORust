@@ -192,4 +192,93 @@ mod tests {
         ));
         std::fs::remove_dir_all(&root).expect("clean up");
     }
+
+    /// Each variant's message, as the binary prints it after `uorust: `.
+    #[test]
+    fn every_error_reads_as_documented() {
+        let rows = |r: &[&str]| r.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        let table = [
+            (
+                UorustError::CargoMetadata("exit 101".into()),
+                "cargo metadata failed: exit 101",
+            ),
+            (
+                UorustError::Malformed {
+                    path: PathBuf::from("ws/Cargo.toml"),
+                    reason: "expected `=`".into(),
+                },
+                "ws/Cargo.toml does not parse: expected `=`",
+            ),
+            (
+                UorustError::Io {
+                    path: PathBuf::from("out/frontier.toml"),
+                    reason: "permission denied".into(),
+                },
+                "out/frontier.toml: permission denied",
+            ),
+            (
+                UorustError::NoTimestamp,
+                "no lastModified instant: pass --last-modified YYYY-MM-DDThh:mm:ssZ or run \
+                 inside a git checkout with a commit",
+            ),
+            (
+                UorustError::BadTimestamp("yesterday".into()),
+                "yesterday is not an instant of the form YYYY-MM-DDThh:mm:ssZ",
+            ),
+            (
+                UorustError::ForeignOutput(PathBuf::from("src")),
+                "src holds files uorust did not write; choose an empty or uorust-owned directory",
+            ),
+            (
+                UorustError::Stale(rows(&["frontier.toml", "lexlean.toml"])),
+                "the projection is stale; these files differ: frontier.toml, lexlean.toml",
+            ),
+            (
+                UorustError::Regressed(rows(&["k1", "k2"])),
+                "a lifted function is no longer lifted, and a lifted \u{3ba} is never re-decided: k1; k2",
+            ),
+            (
+                UorustError::ModuleTooLarge {
+                    module: "src/Big.lex.tex".into(),
+                    bytes: 9,
+                    limit: 8,
+                },
+                "the module src/Big.lex.tex is 9 bytes, beyond the max_file_bytes of 8 the \
+                 projection states in lexlean.toml",
+            ),
+            (
+                UorustError::Tool("lexlean: not found".into()),
+                "lexlean: not found",
+            ),
+            (
+                UorustError::Grown(rows(&["2 uncertified, 1 in the base", "f: cause"])),
+                "the hand-written translator may only shrink: 2 uncertified, 1 in the base\n  f: cause",
+            ),
+            (
+                UorustError::Disagree(rows(&["a: x, y", "b: x, z"])),
+                "the certified and the hand-written translator disagree: a: x, y; b: x, z",
+            ),
+        ];
+        // An exhaustive match: a new variant does not compile until it has
+        // a row.
+        let variant = |e: &UorustError| match e {
+            UorustError::CargoMetadata(_) => 0,
+            UorustError::Malformed { .. } => 1,
+            UorustError::Io { .. } => 2,
+            UorustError::NoTimestamp => 3,
+            UorustError::BadTimestamp(_) => 4,
+            UorustError::ForeignOutput(_) => 5,
+            UorustError::Stale(_) => 6,
+            UorustError::Regressed(_) => 7,
+            UorustError::ModuleTooLarge { .. } => 8,
+            UorustError::Tool(_) => 9,
+            UorustError::Grown(_) => 10,
+            UorustError::Disagree(_) => 11,
+        };
+        let covered: Vec<usize> = table.iter().map(|(e, _)| variant(e)).collect();
+        assert_eq!(covered, (0..12).collect::<Vec<_>>(), "one row per variant");
+        for (error, text) in table {
+            assert_eq!(error.to_string(), text, "{error:?}");
+        }
+    }
 }
