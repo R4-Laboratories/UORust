@@ -3,6 +3,7 @@
 # it and the tree disagree, so a suite outside the factory test closure is
 # refused there rather than unseen.
 scripts/ci/test-land-register.sh
+scripts/ci/test-lane-push.sh
 scripts/ci/test_change_impact.py
 scripts/ci/test_install_upstream_gate.py
 scripts/ci/test_obligation_plan.py

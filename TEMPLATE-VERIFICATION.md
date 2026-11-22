@@ -531,3 +531,34 @@ Run in the pinned SDK image, each with `cargo test -p uorust <filter>`:
 
 `owned_refuses_a_checkout_and_the_working_directory` runs on temporary
 directories only and never changes or removes the process's working directory.
+
+## Lanes through pull requests (GOV-02)
+
+`scripts/hooks/lane-push.sh` pushes a lane's commits to `lane/<n>` and opens a
+draft pull request against `main`; it never pushes `main`. The branch is never
+rewritten: only a first push, when `git ls-remote` finds no branch, rebases
+onto `origin/main`, and every later push is a plain fast-forward the forge
+refuses while the branch holds commits the worktree lacks (CI's regeneration
+merges, `scripts/ci/push-branch.sh`). `scripts/hooks/push-base.sh` decides
+which pushes the pre-push hook gates (`main` and `lane/*`) and the base it
+diffs against (for a lane, its merge base with `origin/main`).
+`scripts/ci/test-lane-push.sh` runs the real scripts against a temporary bare
+remote with fake `gh` and `cargo`, 13 scenarios.
+
+Each plant made with `~/vm-plant-c5.sh`, the suite run, the file restored:
+
+| Plant | Scenario that refused it |
+| --- | --- |
+| (a) push to `HEAD:main` | 1: lane/3 is not HEAD |
+| (b) the open-PR check removed | 2: a second PR was opened |
+| (c) the push's failure ignored | 3: a refused push exited 0 |
+| (d) the `LANE_N` check admits any value | 4: `LANE_N=x` exited 0 |
+| (e) `--force` on the push | 5: a push over another writer's commit exited 0 |
+| (f) a rebase on every push | 2: lane-push exited non-zero |
+| (g) `lane/*` not gated by `push-base.sh` | 6: the hook passed a lane push its gates refuse |
+| (h) the lane base is the remote's old lane head | 9: lane base |
+| (i) branch existence read from the stale local ref | 10: the restart did not start from main |
+| (j) the deletion skip after `push-base.sh` | 11: the hook refused a deletion |
+| (k) a failed base ignored (`\|\| true`) | 12: the hook passed a push whose base it could not compute |
+
+With every plant restored, all 13 scenarios pass.

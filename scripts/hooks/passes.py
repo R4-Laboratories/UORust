@@ -1,9 +1,9 @@
 """The pre-push hook's record of tested patches.
 
 A push whose tests passed records its patch (``git patch-id --stable`` of
-what it adds to main) with the main it was tested on. When main moves before
-the push lands, ``lane-push.sh`` rebases and pushes again; the hook then skips
-the tests of a rebased patch with a pass on record when every commit main
+what it adds to main) with the main it was tested on. When the same patch is
+pushed again over a newer main (a lane branch that merged main, or a rebased
+patch), the hook skips its tests when a pass is on record and every commit main
 gained since touches no file the patch touches and none of the paths the
 patch's tests read (``inputs``: the touched packages' directories, and for
 uorust's tests the workflows, scripts, app, model and manifests). Otherwise it
