@@ -711,3 +711,54 @@ Not pinned: lowering that needs a target data layout. A raw pointer read and
 none, so GAP-TEST-03 keeps them open. No `core` dump in `tests/fixtures/core`
 calls an integer intrinsic or an arithmetic operator, so those cases come
 from the scratch dumps instead.
+
+## Goldens and message texts (TEST-04, TEST-05)
+
+The embedding, the bridge's project and the kept layouts now each have a
+test that fails when their bytes change, and every error text and the cheap
+CLI messages are pinned. Every expected value was read from a run in the
+pinned SDK image. The tests sit in the trailing test modules of `embed.rs`
+(`platform_tests`), `bridge.rs`, `layouts.rs` and `error.rs`, and at the end
+of `tests/cli.rs`, so no register row moves, and no product code changed, so
+`frontier.toml` is unchanged.
+
+- `embed_project_is_byte_stable`: the sorted paths of
+  `embed_project("core", &[], {}, MAX_FILE_BYTES)` and each file's sha256, an
+  inline table its failure prints in full, to copy over it.
+- `project_is_byte_stable`: the same table for the bridge's project of the
+  `bool` dumps of `tests/fixtures/core` with their shallow translations, read
+  at run time. Both translated bodies are pending, so `bridge.json` holds the
+  reasons and no part is written.
+- `verify_refuses_a_missing_or_malformed_state_before_lexlean`: an absent
+  `bridge.json` is an `Io` refusal by its path, and a truncated one a
+  `Malformed` with serde's reason, before `lexlean` runs or `.lexlean` is
+  made, so neither depends on PATH.
+- `a_kept_layout_file_round_trips_byte_for_byte`: the committed
+  `tests/fixtures/layouts/sample.json` (a pointer, a float, an uninhabited
+  type, a direct tag and a niche) loads, writes back as `layouts::run` writes
+  it to its own bytes, and is found by its trimmed names.
+  `layouts_of_no_aggregate_ask_for_nothing_ue_19` also compares the empty
+  `layouts.json` it writes byte for byte.
+- `every_error_reads_as_documented`: each of the 12 `UorustError` variants'
+  `to_string()`, with an exhaustive match so a new variant needs a row.
+- `tests/cli.rs`: `an_error_is_printed_after_the_uorust_prefix` (the whole
+  stderr of `bridge` on a project without its state),
+  `a_malformed_link_is_refused_by_its_text`, and
+  `project_and_check_print_what_they_did` (the stdout of `project` and
+  `check` on the thermostat fixture). The absent-manifest ratchet message is
+  pinned already in `tests/certify.rs` and is not repeated.
+
+Each plant made in `~/w7` in the pinned SDK image, the test run, the file
+restored:
+
+| Family | Plant | Test that refused it |
+| --- | --- | --- |
+| embed golden | the generated `lakefile.toml` stating version `0.1.1` (`embed.rs:3992`) | `embed_project_is_byte_stable`, and `project_is_byte_stable` with it |
+| error text | `Malformed` read "did not parse" (`error.rs:69`) | `every_error_reads_as_documented` |
+| CLI prefix | the binary's prefix `uorust error: ` (`main.rs:1068`) | `an_error_is_printed_after_the_uorust_prefix`, `a_malformed_link_is_refused_by_its_text` |
+| layouts round trip | `TypeLayout::uninhabited` marked `#[serde(skip)]` (`layouts.rs:95`) | `a_kept_layout_file_round_trips_byte_for_byte` |
+
+Not pinned: the success path of `bridge::verify`, which runs `lexlean` and
+Lean and so needs the SDK's tools on PATH; it stays open in GAP-TEST-04. The
+core fixture's bridge project has no theorem part, since both its bodies are
+pending, so `render_parts` of a part with blocks is not in the golden.
