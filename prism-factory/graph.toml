@@ -146,9 +146,11 @@ sets = ["sdk", "manifests", "workspace"]
 # scripts/hooks/passes.py, the script suite runner (crates/conformance/tests/
 # ci.rs) runs every suite under scripts/ (scripts/ci/test-lane-push.sh runs the
 # hooks in scripts/hooks/), SM-07 (browser_acceptance.rs) loads
-# bootstrap/acceptance-result.test.mjs and the site modules it imports, the
+# bootstrap/acceptance-result.test.mjs and the site modules it imports, xtask's
+# standards-binding test runs bootstrap/standards-lock.test.mjs, the
 # R2 meta-check (crates/conformance/src/meta.rs)
-# reads VERIFICATION.md and ANALYSIS.md where they exist, and UE-18
+# reads VERIFICATION.md and ANALYSIS.md where they exist, UE-14 (engine.rs)
+# derives the `cargo deny` control from deny.toml (ingest.rs `has_deny`), and UE-18
 # (ratchet.rs) compares the register and the manifest with the parent's: the
 # `@base:` entries, so a test of one tree under two parents is two identities.
 inputs = [
@@ -156,6 +158,7 @@ inputs = [
   "features/",
   "app/",
   "Justfile",
+  "deny.toml",
   "CONFORMANCE.md",
   "README.md",
   "VERIFICATION.md",
@@ -165,6 +168,8 @@ inputs = [
   "scripts/release/",
   "scripts/self-model/",
   "bootstrap/acceptance-result.test.mjs",
+  "bootstrap/standards-lock.mjs",
+  "bootstrap/standards-lock.test.mjs",
   "site/acceptance-result.mjs",
   "site/guest-worker.mjs",
   "site/spec.mjs",
