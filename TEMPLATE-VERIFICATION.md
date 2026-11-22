@@ -593,3 +593,31 @@ test run, the file restored:
 The new ID check in `crates/model` is written in the shape the lift admits
 (`split_once`, `bytes().all`), so `repo_model::Model::check`, which is lifted,
 stays lifted (UE-16).
+
+## xtask refusals that are tested (GATE-08; TEST-01)
+
+`audit-limits` compares a `Result`'s error type exactly, by the last segment of
+its last generic argument, instead of looking for a sanctioned name anywhere
+after `Result<`. `check-model`, `audit-deferral` and every refusal of bootstrap
+`audit()` now have a planted test. `audit()` runs through `audit_with`, whose
+SDK inventory check is given, so the test runs every other refusal outside the
+SDK. The bootstrap test copies this repository's trust root (`.github/`,
+`.devcontainer/`, the locks, the contract and the policy files) into a scratch
+directory and, where a plant edits a policy file, records its new digests the
+way a reviewed template update does. The factory `test` obligation now
+declares those files, so the test passes inside its closure.
+
+Each plant made with `~/vm-plant-c10b.sh` in the pinned SDK image, the named
+test run, the file restored:
+
+| Plant | Test that refused it |
+| --- | --- |
+| (g) the sanction matched by substring again | `a_non_sanctioned_error_type_is_refused` |
+| (h) `audit_deferral` reports nothing | `a_deferral_marker_is_refused` |
+| (i) check-model never compares the file | `a_stale_conformance_is_refused` |
+| (j) the `pull_request_target` check dropped | `audit_with_refuses_each_planted_defect` |
+| (k) a missing `template.lock` accepted | `audit_with_refuses_each_planted_defect` |
+| (l) the test-item scanner forgets a string continued onto the next line | `a_continued_string_does_not_end_the_test_module` |
+| (m) only `'{'` and `'}'` read as character literals, so `'"'` opens a string (Codex review) | `a_quote_character_opens_no_string` |
+| (n) no raw-string openers, so `r#"""#` ends its line inside a string (Codex review) | `a_raw_string_closes_at_its_own_delimiter` |
+| (o) block comments read as code, so a quote in `/* ... */` opens a string; and `//*` read as a block comment (afflom's review) | `a_block_comment_opens_no_string` |

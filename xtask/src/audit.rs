@@ -85,25 +85,30 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
     let mut out = Vec::new();
     let mut depth = 0i32;
     let mut test: Option<TestItem> = None;
+    // Whether the line starts inside a string literal that an earlier line
+    // opened and continued (`\` at its end, or a literal newline).
+    let mut string = Open::Code;
     for (i, raw) in text.lines().enumerate() {
         let line = raw.trim();
-        if line.starts_with("//") || line.starts_with("#!") {
+        if string == Open::Code && (line.starts_with("//") || line.starts_with("#!")) {
             // A `#![deny(...)]` or a comment states policy; it never is the
             // behaviour the gate is looking for.
             continue;
         }
-        let code = uncommented(line);
-        if test.is_none() && line.starts_with("#[cfg(test)]") {
+        let within = string;
+        let code = uncommented(line, within);
+        string = Scan::within(code, within).ends_in_string();
+        if test.is_none() && within == Open::Code && line.starts_with("#[cfg(test)]") {
             test = Some(TestItem::at(depth));
         }
         match test.as_mut() {
             Some(item) => {
-                if item.read(code, &mut depth) {
+                if item.read(code, within, &mut depth) {
                     test = None;
                 }
             }
             None => {
-                depth += Scan::new(code).map(|c| c.brace).sum::<i32>();
+                depth += Scan::within(code, within).map(|c| c.brace).sum::<i32>();
                 if !code.trim().is_empty() {
                     out.push((i + 1, code));
                 }
@@ -115,9 +120,10 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
 
 /// `line` up to its first `//` outside a string or character literal: a URL
 /// in a string (`"https://..."`) is code, not the start of a comment.
-fn uncommented(line: &str) -> &str {
+/// `within` is whether the line starts inside a string an earlier line opened.
+fn uncommented(line: &str, within: Open) -> &str {
     let mut slash = None;
-    for c in Scan::new(line) {
+    for c in Scan::within(line, within) {
         if !c.quoted && c.ch == '/' {
             if let Some(at) = slash {
                 return &line[..at];
@@ -171,9 +177,9 @@ impl TestItem {
 
     /// Read one line of the item; true when the item ends on it. `depth`
     /// tracks every brace of the line, including any after the item's end.
-    fn read(&mut self, code: &str, depth: &mut i32) -> bool {
+    fn read(&mut self, code: &str, within: Open, depth: &mut i32) -> bool {
         let mut ended = false;
-        for c in Scan::new(code) {
+        for c in Scan::within(code, within) {
             *depth += c.brace;
             if ended || c.quoted {
                 continue;
@@ -268,6 +274,19 @@ fn kind_of(rest: &str) -> Kind {
     Kind::Item
 }
 
+/// How many characters after the opening `'` a character literal at the
+/// start of `text` holds (its character, any escape, and the closing `'`),
+/// or `None` when the `'` opens a lifetime or a label instead. `'"'` is a
+/// character, not the start of a string, and `'{'` is not a brace.
+fn char_literal(text: &str) -> Option<u8> {
+    let mut chars = text.strip_prefix('\'')?.chars();
+    match (chars.next()?, chars.next()?) {
+        ('\\', _) => (chars.next()? == '\'').then_some(3),
+        (_, '\'') => Some(2),
+        _ => None,
+    }
+}
+
 /// One character of a line, with whether it sits in a string or character
 /// literal and the brace depth change it makes.
 struct Char {
@@ -277,26 +296,66 @@ struct Char {
     brace: i32,
 }
 
-/// The characters of a line, literal-aware: a string literal, and a
-/// character literal of a brace (`'{'`), are quoted.
+/// Whether a line, at some point, is in code, inside a string literal (a
+/// plain one, `"..."` with escapes, or a raw one, `r#"..."#`, closed only by
+/// a quote and its count of `#`), or inside a block comment (`/* ... */`,
+/// which nests, at its depth). Each can span lines, so this is what one line
+/// hands the next; nothing inside a comment opens a string.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Open {
+    Code,
+    Plain,
+    Raw(usize),
+    Block(usize),
+}
+
+/// The length of the raw string opener (`r"`, `r#"`, `br##"`, ...) that
+/// starts `text`, and its count of `#`; `None` when `text` starts no raw
+/// string. `previous` is the character before, which must not continue an
+/// identifier (`bar"` is not one).
+fn raw_opener(text: &str, previous: Option<char>) -> Option<(usize, usize)> {
+    if previous.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+        return None;
+    }
+    let rest = text.strip_prefix('b').unwrap_or(text);
+    let after = rest.strip_prefix('r')?;
+    let hashes = after.len() - after.trim_start_matches('#').len();
+    after[hashes..]
+        .starts_with('"')
+        .then(|| (text.len() - after.len() + hashes + 1, hashes))
+}
+
+/// The characters of a line, literal-aware: string literals (plain or raw,
+/// carried across lines) and character literals are quoted.
 struct Scan<'a> {
     chars: std::str::CharIndices<'a>,
     text: &'a str,
-    string: bool,
+    open: Open,
     escaped: bool,
-    /// Characters still inside a character literal.
-    literal: u8,
+    /// Characters still inside a character literal or a raw opener/closer.
+    literal: usize,
+    previous: Option<char>,
 }
 
 impl<'a> Scan<'a> {
-    fn new(text: &'a str) -> Self {
+    /// The characters of a line that starts as `open` leaves it: in code,
+    /// or inside a string literal an earlier line opened and continued.
+    fn within(text: &'a str, open: Open) -> Self {
         Scan {
             chars: text.char_indices(),
             text,
-            string: false,
+            open,
             escaped: false,
             literal: 0,
+            previous: None,
         }
+    }
+
+    /// How the line ends: in code, or inside a string literal the next line
+    /// then continues.
+    fn ends_in_string(mut self) -> Open {
+        for _ in self.by_ref() {}
+        self.open
     }
 }
 
@@ -305,25 +364,53 @@ impl Iterator for Scan<'_> {
 
     fn next(&mut self) -> Option<Char> {
         let (at, ch) = self.chars.next()?;
+        let previous = self.previous.replace(ch);
         let quoted = if self.literal > 0 {
             self.literal -= 1;
             true
-        } else if self.string {
+        } else if self.open == Open::Plain {
             match (self.escaped, ch) {
                 (true, _) => self.escaped = false,
                 (false, '\\') => self.escaped = true,
-                (false, '"') => self.string = false,
+                (false, '"') => self.open = Open::Code,
                 _ => {}
             }
             true
-        } else if ch == '"' {
-            self.string = true;
+        } else if let Open::Block(depth) = self.open {
+            let rest = &self.text[at..];
+            if rest.starts_with("/*") {
+                self.literal = 1;
+                self.open = Open::Block(depth + 1);
+            } else if rest.starts_with("*/") {
+                self.literal = 1;
+                self.open = if depth == 1 {
+                    Open::Code
+                } else {
+                    Open::Block(depth - 1)
+                };
+            }
             true
-        } else if ["'{'", "'}'"]
-            .iter()
-            .any(|l| self.text[at..].starts_with(l))
-        {
-            self.literal = 2;
+        } else if let Open::Raw(hashes) = self.open {
+            let rest = &self.text[at + 1..];
+            if ch == '"' && rest.len() >= hashes && rest.bytes().take(hashes).all(|b| b == b'#') {
+                self.literal = hashes;
+                self.open = Open::Code;
+            }
+            true
+        } else if previous != Some('/') && self.text[at..].starts_with("/*") {
+            // `//*` is a line comment, not a block comment.
+            self.literal = 1;
+            self.open = Open::Block(1);
+            true
+        } else if ch == '"' {
+            self.open = Open::Plain;
+            true
+        } else if let Some(rest) = char_literal(&self.text[at..]) {
+            self.literal = usize::from(rest);
+            true
+        } else if let Some((length, hashes)) = raw_opener(&self.text[at..], previous) {
+            self.literal = length - 1;
+            self.open = Open::Raw(hashes);
             true
         } else {
             false
@@ -342,8 +429,9 @@ impl Iterator for Scan<'_> {
     }
 }
 
-/// The only error types a shipped crate may name, plus the declaration check at
-/// a declared boundary, which is not the operation failing.
+/// The only error types a shipped crate may name. Three names once listed
+/// here (`NotAProduct`, `ObservedBound`, `KappaError`) named nothing in the
+/// workspace and are gone.
 ///
 /// `UorustError` is the engine's: it reports only that no projection exists
 /// (the workspace cannot be read, the output directory is not the engine's, the
@@ -360,13 +448,36 @@ impl Iterator for Scan<'_> {
 /// residue is recorded, typed, in `frontier.toml` (`UE-16`), and each cause
 /// is a form or type the lift does not yet read, never a bound of the
 /// engine's own choosing.
-const SANCTIONED: [&str; 5] = [
-    "NotAProduct",
-    "ObservedBound",
-    "KappaError",
-    "UorustError",
-    "Residue",
-];
+const SANCTIONED: [&str; 2] = ["UorustError", "Residue"];
+
+/// Whether the `Result<..>` that `tail` starts with is over a sanctioned
+/// error: its last top-level generic argument, by its last path segment, is
+/// one of [`SANCTIONED`] exactly. `Result<(), ResidueX>` or
+/// `Result<UorustError, String>` is not. A `Result` the line does not close
+/// is not sanctioned.
+fn sanctioned(tail: &str) -> bool {
+    let Some(args) = tail.strip_prefix("Result<") else {
+        return false;
+    };
+    let (mut depth, mut last, mut previous) = (0usize, 0usize, ' ');
+    for (i, c) in args.char_indices() {
+        let arrow = c == '>' && previous == '-';
+        previous = c;
+        match c {
+            _ if arrow => {}
+            '<' | '(' | '[' => depth += 1,
+            '>' | ')' | ']' if depth > 0 => depth -= 1,
+            '>' => {
+                let error = args[last..i].trim();
+                let name = error.rsplit("::").next().unwrap_or(error);
+                return SANCTIONED.contains(&name);
+            }
+            ',' if depth == 0 => last = i + 1,
+            _ => {}
+        }
+    }
+    false
+}
 
 /// R5: no arbitrary limitation. Every bound is a property of the caller's
 /// chosen instantiation, never of the code.
@@ -376,7 +487,6 @@ const SANCTIONED: [&str; 5] = [
 /// negative testing is only honest if there is nothing to test negatively.
 pub fn audit_limits(root: &Path) -> Result<(), Fail> {
     let sources = shipped_sources(root)?;
-    let sanctioned = SANCTIONED;
 
     let mut violations = Vec::new();
     for src in &sources {
@@ -384,8 +494,7 @@ pub fn audit_limits(root: &Path) -> Result<(), Fail> {
             let Some(pos) = line.find("Result<") else {
                 continue;
             };
-            let tail = &line[pos..];
-            if sanctioned.iter().any(|s| tail.contains(s)) {
+            if sanctioned(&line[pos..]) {
                 continue;
             }
             violations.push(format!("{}:{line_no}:{}", src.rel, line.trim()));
@@ -615,6 +724,150 @@ mod tests {
             assert!(
                 !error.contains("std::fmt::Error"),
                 "{plant:?}: test code must stay exempt: {error}"
+            );
+        }
+    }
+
+    /// GATE-08: only the last generic argument of `Result<..>`, by its last
+    /// path segment, is compared, and exactly. Each refused case here passed
+    /// the old substring check.
+    #[test]
+    fn a_non_sanctioned_error_type_is_refused() {
+        for refused in [
+            "pub fn f() -> Result<UorustError, String> { g() }\n",
+            "pub fn f() -> Result<(), ResidueX> { g() }\n",
+            "pub fn f() -> Result<(), UorustErrors> { g() }\n",
+        ] {
+            let root = shipped_crate(refused);
+            assert!(audit_limits(&root).is_err(), "{refused:?} must be refused");
+        }
+        for passed in [
+            "pub fn f() -> Result<u8, Residue> { g() }\n",
+            "pub fn f() -> Result<(), crate::Residue> { g() }\n",
+            "pub fn f() -> Result<Vec<Result<u8, String>>, UorustError> { g() }\n",
+            "pub fn f() -> Result<Box<dyn Fn() -> u8>, UorustError> { g() }\n",
+        ] {
+            let root = shipped_crate(passed);
+            assert!(audit_limits(&root).is_ok(), "{passed:?} must pass");
+        }
+    }
+
+    /// R4: a deferral marker in a crate is refused, and the same marker named
+    /// inside a code span is a mention, not a use.
+    #[test]
+    fn a_deferral_marker_is_refused() {
+        let marker = concat!("TO", "DO");
+        let root = shipped_crate(&format!("// {marker}: finish this\npub fn f() {{}}\n"));
+        let error = audit_deferral(&root).expect_err("a marker").to_string();
+        assert!(error.contains("R4: nothing is deferred"), "{error}");
+        assert!(error.contains("crates/shipped/src/lib.rs:1"), "{error}");
+        let mention = shipped_crate(&format!(
+            "// the gate refuses `{marker}`\npub fn f() {{}}\n"
+        ));
+        assert!(audit_deferral(&mention).is_ok());
+    }
+
+    /// A string literal continued onto the next line keeps its braces quoted:
+    /// the test module does not end inside it, and the shipped item after the
+    /// module is still read.
+    #[test]
+    fn a_continued_string_does_not_end_the_test_module() {
+        let source = "#[cfg(test)]\nmod tests {\n    fn t() {\n        let s = \"struct W { a: u8, \\\n            b: u8 }\";\n    }\n    fn u() -> Result<(), std::fmt::Error> { Ok(()) }\n}\npub fn f() -> Result<(), std::io::Error> { Ok(()) }\n";
+        let root = shipped_crate(source);
+        let error = audit_limits(&root)
+            .expect_err("the shipped f is read")
+            .to_string();
+        assert!(
+            error.contains("std::io::Error"),
+            "f must be refused: {error}"
+        );
+        assert!(
+            !error.contains("std::fmt::Error"),
+            "test code must stay exempt: {error}"
+        );
+    }
+
+    /// A double quote written as a character (`'"'`, `'\"'`) opens no string,
+    /// so the module still ends where it does and the shipped item after it
+    /// is read (Codex review of C10b).
+    #[test]
+    fn a_quote_character_opens_no_string() {
+        for quote in [r#"'"'"#, r#"'\"'"#, r"'\''", r"'\\'"] {
+            let source = format!("#[cfg(test)]\nmod tests {{\n    fn t() {{\n        let q = {quote};\n    }}\n    fn u() -> Result<(), std::fmt::Error> {{ Ok(()) }}\n}}\npub fn f() -> Result<(), std::io::Error> {{ Ok(()) }}\n");
+            let root = shipped_crate(&source);
+            let error = audit_limits(&root)
+                .expect_err("the shipped f is read")
+                .to_string();
+            assert!(
+                error.contains("std::io::Error"),
+                "{quote}: f must be refused: {error}"
+            );
+            assert!(
+                !error.contains("std::fmt::Error"),
+                "{quote}: test code must stay exempt: {error}"
+            );
+        }
+        assert_eq!(char_literal("'a> x"), None, "a lifetime is not a character");
+    }
+
+    /// A raw string closes only at a quote followed by its own count of `#`,
+    /// so `r#"""#` (an odd number of quotes) opens nothing that outlives it,
+    /// and a raw string that spans lines keeps its braces quoted (Codex
+    /// review of C12b).
+    #[test]
+    fn a_raw_string_closes_at_its_own_delimiter() {
+        for raw in [
+            "r#\"\"\"#",
+            "r\"{\"",
+            "br##\"\"#}\"##",
+            "r#\"{\n            }\n        \"#",
+        ] {
+            let source = format!("#[cfg(test)]\nmod tests {{\n    fn t() {{\n        let q = {raw};\n    }}\n    fn u() -> Result<(), std::fmt::Error> {{ Ok(()) }}\n}}\npub fn f() -> Result<(), std::io::Error> {{ Ok(()) }}\n");
+            let root = shipped_crate(&source);
+            let error = audit_limits(&root)
+                .expect_err("the shipped f is read")
+                .to_string();
+            assert!(
+                error.contains("std::io::Error"),
+                "{raw}: f must be refused: {error}"
+            );
+            assert!(
+                !error.contains("std::fmt::Error"),
+                "{raw}: test code must stay exempt: {error}"
+            );
+        }
+        assert_eq!(raw_opener("r#\"x\"#", None), Some((3, 1)));
+        assert_eq!(
+            raw_opener("r\"x\"", Some('a')),
+            None,
+            "`ar\"` is not a raw opener"
+        );
+    }
+
+    /// A quote inside a block comment, on one line or across several, and a
+    /// nested comment, open no string: the module still ends where it does
+    /// and the shipped item after it is audited (afflom's review of C10b).
+    #[test]
+    fn a_block_comment_opens_no_string() {
+        for comment in [
+            "/* \" */",
+            "/* a \"\n            quote */",
+            "/* outer /* \" */ still \" */",
+            "/* } */",
+            "let x = 1; //* a line comment, not a block \"",
+        ] {
+            let source = format!("#[cfg(test)]\nmod tests {{\n    fn t() {{\n        {comment}\n    }}\n    fn u() -> Result<(), std::fmt::Error> {{ Ok(()) }}\n}}\npub fn f() -> Result<(), std::io::Error> {{ Ok(()) }}\n");
+            let root = shipped_crate(&source);
+            let error = audit_limits(&root)
+                .expect_err("the shipped f is read")
+                .to_string();
+            assert!(
+                error.contains("std::io::Error"),
+                "{comment}: f must be refused: {error}"
+            );
+            assert!(
+                !error.contains("std::fmt::Error"),
+                "{comment}: test code must stay exempt: {error}"
             );
         }
     }

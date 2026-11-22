@@ -5,17 +5,18 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1529 functions of product code are lifted; 897
-# are residue, 95 foreign and 189 effect rows.
+# Honesty report: 348 of 1534 functions of product code are lifted; 901
+# are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
 #   call: 1
 #   collision: 2
 #   form: 22
-#   mir::AggregateKind::Closure: 70
+#   mir::AggregateKind::Closure: 71
 #     1 ast::<impl at crates/uorust/src/ast.rs:1235:1: 1235:14>::scan::{closure#0}: type outside the lift: std::vec::IntoIter<&ast::RustExpr>
 #     1 ast::<impl at crates/uorust/src/ast.rs:352:1: 352:10>::localized::{closure#0}: type outside the lift: std::slice::Iter<'_, ast::GenericArgument>
 #     1 ast::arm_paths::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/ast.rs:1183:53: 1183:56}>
+#     1 audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric
 #     1 bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::encoder::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::parse::{closure#2}: type outside the lift: std::num::ParseIntError
 #     1 bridge::bound_type::{closure#0}: mir::Operand::Constant: the constant item std::string::String::as_str
@@ -217,7 +218,7 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 351
+#   mir::Ty: 353
 #     1 A0
 #     1 K
 #     2 audit::Scan<'_>
@@ -318,8 +319,8 @@
 #     4 std::slice::Iter<'_, lift::Ty>
 #     2 std::slice::Iter<'_, names::Cfg>
 #     1 std::slice::Iter<'_, names::Ty>
-#     5 std::str::CharIndices<'_>
-#     16 std::str::Chars<'_>
+#     6 std::str::CharIndices<'_>
+#     17 std::str::Chars<'_>
 #     14 std::str::Lines<'_>
 #     2 std::str::MatchIndices<'_, &str>
 #     1 std::str::RSplit<'_, &str>
@@ -363,7 +364,7 @@
 #     2 a translation the verifier has not decided yet
 #   signature: 3
 #   statements: 3
-#   type: 133
+#   type: 134
 # MIR kinds at toolchain 1.97.1: 81 of 118 lowered; every other kind is a
 # residue row that names it.
 #   StatementKind::Assign: lowered: the local holds the rvalue's value; a write through a projection is residue
@@ -488,11 +489,11 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1529
+functions = 1534
 lifted = 348
-residue = 897
+residue = 901
 foreign = 95
-effect = 189
+effect = 190
 
 [[construct]]
 construct = "type outside the lift: Fun.cx: UorustMirLowerCx.consts: IrBody.blocks: IrBlock.statements: IrStatement::Assign.0: IrPlace.projection: IrProjection::Other.0: spec::MirProjectionElem"
@@ -532,7 +533,7 @@ functions = 17
 [[construct]]
 construct = "mir::Ty: std::str::Chars<'_>"
 cause = "mir::Ty"
-functions = 16
+functions = 17
 
 [[construct]]
 construct = "mir::Ty: std::path::Path"
@@ -675,6 +676,11 @@ cause = "mir::Ty"
 functions = 6
 
 [[construct]]
+construct = "mir::Ty: std::str::CharIndices<'_>"
+cause = "mir::Ty"
+functions = 6
+
+[[construct]]
 construct = "mir::Rvalue::Discriminant: a discriminant read as a value"
 cause = "mir::Rvalue::Discriminant"
 functions = 5
@@ -711,11 +717,6 @@ functions = 5
 
 [[construct]]
 construct = "mir::Ty: std::slice::Iter<'_, ast::Stmt>"
-cause = "mir::Ty"
-functions = 5
-
-[[construct]]
-construct = "mir::Ty: std::str::CharIndices<'_>"
 cause = "mir::Ty"
 functions = 5
 
@@ -886,6 +887,11 @@ functions = 3
 
 [[construct]]
 construct = "type outside the lift: &mut Vec<((usize, usize, String), String, bool)>"
+cause = "type"
+functions = 3
+
+[[construct]]
+construct = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 cause = "type"
 functions = 3
 
@@ -1150,11 +1156,6 @@ cause = "type"
 functions = 2
 
 [[construct]]
-construct = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
-cause = "type"
-functions = 2
-
-[[construct]]
 construct = "integer operator - wraps or panics depending on the build profile"
 cause = "arithmetic"
 functions = 1
@@ -1346,6 +1347,11 @@ functions = 1
 
 [[construct]]
 construct = "calls xtask::audit::shipped_sources, which performs a Fs effect: Path::exists"
+cause = "effect"
+functions = 1
+
+[[construct]]
+construct = "calls xtask::bootstrap::audit_with, which performs a Fs effect: Path::exists"
 cause = "effect"
 functions = 1
 
@@ -1556,6 +1562,11 @@ functions = 1
 
 [[construct]]
 construct = "mir::AggregateKind::Closure: ast::arm_paths::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/ast.rs:1183:53: 1183:56}>"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
+construct = "mir::AggregateKind::Closure: audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric"
 cause = "mir::AggregateKind::Closure"
 functions = 1
 
@@ -8136,19 +8147,25 @@ reason = "mir"
 detail = "mir::Operand::Constant: the constant item wf::Node::word"
 
 [[residue]]
-kappa = "a3d8a0bc29dfaf8a30f16edfb8738b8f0a1aee7098e21fd359a21b9fff70e980"
+kappa = "ecab3224fbbb167d20e2d1da9228f9dbac1cb01315c9d3b3b1dbc758ade95041"
 function = "xtask::audit::Scan<'_>::next"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "24507898bb6248ac78e13f4485cc1f7279308013957362829264a1ff684a7061"
-function = "xtask::audit::Scan<'a>::new"
+kappa = "a67ce3ad9dad1fc9ba86b1950aba307a7898a0b470bc6c1bcb7d93dd1cc0f8ee"
+function = "xtask::audit::Scan<'a>::ends_in_string"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "5a99997880efc6606add621212179b9c72fde4188d61c52ebb7709e0a9a6a163"
+kappa = "e866f78cefefbe86d73a90cf783421ab9a034e0d7d8f0f471f63563927f3d291"
+function = "xtask::audit::Scan<'a>::within"
+reason = "type"
+detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
+
+[[residue]]
+kappa = "3c3f7098081c44d176fce86f5f7a4c568cc653650f3b1bf2c5cb1384e4fd1c76"
 function = "xtask::audit::TestItem::read"
 reason = "mir"
 detail = "mir::Ty: audit::Scan<'_>"
@@ -8160,7 +8177,13 @@ reason = "mir"
 detail = "mir::Verdict: a translation the verifier has not decided yet"
 
 [[residue]]
-kappa = "773082f7b2e831e720e24425886f984076a7162882dbe8fbbc0e7326b5941f85"
+kappa = "202dc501f184617101ed5dbda1ab387ebcc0a1d04a49c6b21b0450c82389bb1d"
+function = "xtask::audit::char_literal"
+reason = "mir"
+detail = "mir::Ty: std::str::Chars<'_>"
+
+[[residue]]
+kappa = "4d88ca5bbfc5c5d023d774173411ec2d7cf05abbe7aefabcc7d0231781f35fe9"
 function = "xtask::audit::effective_lines"
 reason = "mir"
 detail = "mir::Ty: std::str::Lines<'_>"
@@ -8178,7 +8201,19 @@ reason = "mir"
 detail = "mir::Rvalue::Discriminant: a discriminant read as a value"
 
 [[residue]]
-kappa = "b5b3922f063322b431b2194a1cea7a96c29e38e4acbce22fe2325c21290267a9"
+kappa = "c8fa5f12f378c8691ef06bd6af0a41552b299a19cffdc7db6fd2e30bacf2944b"
+function = "xtask::audit::raw_opener"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric"
+
+[[residue]]
+kappa = "7ace7704dcbb9d32081d8f73e620e0ae539d27435a02deb520b265d0f871e37f"
+function = "xtask::audit::sanctioned"
+reason = "mir"
+detail = "mir::Ty: std::str::CharIndices<'_>"
+
+[[residue]]
+kappa = "06e89e019a8b60c26d7c47efd1c40628104815de4e3a8fc28393488bdfbde2c2"
 function = "xtask::audit::uncommented"
 reason = "mir"
 detail = "mir::Ty: audit::Scan<'_>"
@@ -9532,7 +9567,7 @@ function = "xtask::audit::audit_deferral"
 effect = "Fs effect: Path::exists"
 
 [[effect]]
-kappa = "41ba29c50565c0824627d9dd1473a3ce82f8de7e69243395e192b05122735f08"
+kappa = "6f15e1411a9ef5775a12480ee120eba325f8a64acf99e5fb27e85af4d8709c17"
 function = "xtask::audit::audit_limits"
 effect = "calls xtask::audit::shipped_sources, which performs a Fs effect: Path::exists"
 
@@ -9557,9 +9592,9 @@ function = "xtask::audit::shipped_sources"
 effect = "Fs effect: Path::exists"
 
 [[effect]]
-kappa = "abb2bbf13201f7ace159d1c1bec5c4d1d0c1473cae35ac5888898866bef5aa43"
+kappa = "dd35e9dd59e167e9c8bcb3973db142a9bae9a13310f0563e7545b1ca72397f1d"
 function = "xtask::bootstrap::audit"
-effect = "Fs effect: Path::exists"
+effect = "calls xtask::bootstrap::audit_with, which performs a Fs effect: Path::exists"
 
 [[effect]]
 kappa = "9d02e230cbfa33e48d13a76fbc1f889a2f20a586ced4bcc195c4f5efecf0d277"
@@ -9575,6 +9610,11 @@ effect = "Fs effect: std::fs::read"
 kappa = "1d403c51b030c8eae88b85b8a553d5b7f45a603b828fb30d9db11601967bfd8e"
 function = "xtask::bootstrap::audit_sdk_inventory"
 effect = "Env effect: std::env::var_os"
+
+[[effect]]
+kappa = "32381c67f98189fc10ef14606ef882a021b8636e01d5f9f7f1ca24176ef6b478"
+function = "xtask::bootstrap::audit_with"
+effect = "Fs effect: Path::exists"
 
 [[effect]]
 kappa = "04758ae9755a95b9dcd6411b21297cc0e7ffb462f65e7b357f4c17fd8e7ad571"
