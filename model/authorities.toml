@@ -8,10 +8,13 @@
 # `realized_by` lists the conformance IDs that are *evidence* this repository
 # realizes the cited fact. Evidence is not proof, and the meta-gate fails the
 # build if any document blurs the two registers.
-#
-# Empty. The first authority this repository cites goes here, before any claim
-# is allowed to say `some-true`.
 
 spec = "template/1"
 
-authority = []
+[[authority]]
+id = "VERDANT-FRONTIER"
+name = "Verdant Engine parametric ratchet"
+citation = "https://github.com/afflom/verdant-engine/blob/ba1425942f2cdc0f1d647df2fb71ab1e57bca507/model/parametric-ratchet.toml"
+checksum = "sha256:1bb8bf73c747c4f65257edffd7e98f6698ca2f200cc33412d162404d49c97002"
+statement = "The frontier ratchet sets a floor for lifted functions and separate ceilings for residue and total unlifted functions"
+realized_by = ["VR-01"]

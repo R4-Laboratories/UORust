@@ -120,3 +120,9 @@ Feature: engine
     Given core's MIR dumps, rust-src at the pinned toolchain and the MIR semantics module
     When the suite exercises UE-19
     Then every body is a value of the MIR datatype whose kinds are rustc's, a long list nests no deeper than its root, the constructs the evaluator does not define are read from its source, each register row records its embedding and what blocks it, and each sampled case is a theorem that the evaluator returns what rustc's build returned
+
+  @VR-01 @build
+  Scenario: The workspace frontier can only improve
+    Given this workspace's generated lift register and the one from the parent commit
+    When the suite exercises VR-01
+    Then a lower lifted count, a higher residue count, a higher total unlifted count, and missing or inconsistent evidence are each refused even if another measure improves

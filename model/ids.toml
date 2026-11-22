@@ -158,7 +158,7 @@ statement = "Iterator chains over slices and vectors (iter, map, filter, any, al
 id = "UE-16"
 level = "build"
 suite = "engine"
-statement = "A lifted function never turns unlifted: every function of product code has exactly one row of the lift register, keyed by the κ of its crate path and normalized tokens and typed as lifted, residue (with its cause), foreign (naming the registry crate of its type) or effect (naming the operating-system effect), a lifted row may carry a divergence saying where its definition parts from the Rust function (such as a Unicode table LexLean does not bind) and no other row carries one, and a projection that decides a κ the committed register records as lifted exactly as diverging, or a κ it records as lifted (the fixture's frontier.toml, this workspace's frontier.toml) as anything else is refused; a changed function is a new question, and the unlifted rows are the distance to the requirement that every function lifts, reported as an open claim and never a ceiling"
+statement = "A lifted function never turns unlifted: every function of product code has exactly one row of the lift register, keyed by the κ of its crate path and normalized tokens and typed as lifted, residue (with its cause), foreign (naming the registry crate of its type) or effect (naming the operating-system effect), a lifted row may carry a divergence saying where its definition parts from the Rust function (such as a Unicode table LexLean does not bind) and no other row carries one, and a projection that decides a κ the committed register records as lifted exactly as diverging, or a κ it records as lifted (the fixture's frontier.toml, this workspace's frontier.toml) as anything else is refused; a changed function is a new question, and the unlifted rows are the distance to the requirement that every function lifts, reported as an open claim"
 
 [[id]]
 id = "UE-17"
@@ -183,6 +183,12 @@ id = "UE-20"
 level = "build"
 suite = "factory"
 statement = "The gate, the writers and the certified export are obligations of the upstream Prism factory installed under prism-factory/: its engine, standard library and identity protocol are upstream's at the revision prism-factory/upstream.toml names and an installed file that differs from what that record states is refused, the graph's one source is prism-factory/graph.toml with the Justfile's recipe bodies and a model text or table that differs from what graph.py writes from them is refused, no obligation reads the whole tree, one run in the SDK declares the lock that pins the image and the launcher, the certified plan routes each obligation proved, observe, refuted or blocked from receipts of its identity, a test target that names or a compiled source that embeds a tracked file its obligation does not declare is refused before the plan, each obligation runs in a closure that is its own repository whose parent holds exactly the base entries it declares, under a work directory no cargo or rustup configuration sits above, a command stopped by a signal leaves no receipt, and one run at a time holds the receipt store"
+
+[[id]]
+id = "VR-01"
+level = "build"
+suite = "engine"
+statement = "The Verdant frontier ratchet compares the source-bound workspace lift register with its parent: lifted functions may not decrease, and residue and total unlifted functions may not increase, with each measure enforced independently and a missing or inconsistent register refused"
 
 [[id]]
 id = "CI-01"

@@ -765,3 +765,32 @@ Not pinned: the success path of `bridge::verify`, which runs `lexlean` and
 Lean and so needs the SDK's tools on PATH; it stays open in GAP-TEST-04. The
 core fixture's bridge project has no theorem part, since both its bodies are
 pending, so `render_parts` of a part with blocks is not in the golden.
+
+## Verdant frontier ratchet (VR-01)
+
+The Verdant policy pinned in `model/authorities.toml` requires three independent
+measures of the workspace frontier. UORust takes their watermarks from the
+accepted parent register. In CI and in a factory closure, the existing
+`@base:frontier.toml` input supplies that register. The `just uorust` part of
+`just vv` independently checks the current register against a fresh projection
+of the source.
+
+The adoption register contains 348 lifted functions, with 901 residue, 95
+foreign, and 190 effect rows. The last three are the 1,186 unlifted functions.
+These observed counts describe the starting point. Future comparisons use the
+parent's rows, so an improvement tightens the next comparison.
+
+The focused command is `cargo test --locked -p repo-conformance --test ratchet`.
+Its plants reduce the lifted count while reducing the unlifted count, increase
+residue while reducing total unlifted, and increase total unlifted while
+reducing residue. Each must refuse its own worsening measure. Separate plants
+remove the parent and falsify the derived counts in each register. The controls
+accept an equal or improved frontier.
+
+On pinned Rust 1.97.1, the six ratchet tests and seven conformance meta-gate
+tests passed. Disabling any one of the three comparisons caused the regression
+test to fail. The restored gate passed all six ratchet tests.
+
+This increment carries Verdant's frontier rule into acceptance. Verdant's
+constructive-literal, model-grounding, and self-hosted artifact checks remain
+open for UORust.

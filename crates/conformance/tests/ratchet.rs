@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use uorust::certify::{ratchet, Manifest};
-use uorust::register::Register;
+use uorust::register::{kappa, Register, Row, Status};
 
 const REGISTER: &str = "frontier.toml";
 const MANIFEST: &str = "crates/certified/manifest.toml";
@@ -105,6 +105,135 @@ fn ue_18(root: &Path, required: bool) -> Result<(), String> {
 fn the_hand_written_translator_only_shrinks_ue_18() {
     if let Err(refusal) = ue_18(&root(), base_required()) {
         panic!("{refusal}");
+    }
+}
+
+/// The Verdant frontier ratchet measures the whole register, including
+/// functions outside the certified translator's scope.
+fn compare_frontier(head: &Register, parent: &Register) -> Result<(), String> {
+    let head = head.totals();
+    let parent = parent.totals();
+    let head_unlifted = head.functions - head.lifted;
+    let parent_unlifted = parent.functions - parent.lifted;
+    let mut regressions = Vec::new();
+    if head.lifted < parent.lifted {
+        regressions.push(format!(
+            "lifted functions fell from {} to {}",
+            parent.lifted, head.lifted
+        ));
+    }
+    if head.residue > parent.residue {
+        regressions.push(format!(
+            "residue functions grew from {} to {}",
+            parent.residue, head.residue
+        ));
+    }
+    if head_unlifted > parent_unlifted {
+        regressions.push(format!(
+            "unlifted functions grew from {parent_unlifted} to {head_unlifted}"
+        ));
+    }
+    if regressions.is_empty() {
+        Ok(())
+    } else {
+        Err(regressions.join("\n"))
+    }
+}
+
+fn vr_01(root: &Path) -> Result<(), String> {
+    let revision = base(root).ok_or_else(|| {
+        "VR-01: no parent frontier to compare; the checkout must carry @base:frontier.toml"
+            .to_string()
+    })?;
+    let path = root.join(REGISTER);
+    let head_text = std::fs::read_to_string(&path)
+        .map_err(|error| format!("VR-01: cannot read head frontier: {error}"))?;
+    let head = Register::read(&path, &head_text)
+        .map_err(|error| format!("VR-01: invalid head frontier: {error}"))?;
+    let parent_text = git(root, &["show", &format!("{revision}:{REGISTER}")])
+        .ok_or_else(|| format!("VR-01: {revision} has no parent frontier"))?;
+    let parent = Register::read(Path::new(REGISTER), &parent_text)
+        .map_err(|error| format!("VR-01: invalid parent frontier at {revision}: {error}"))?;
+    compare_frontier(&head, &parent).map_err(|error| format!("VR-01 against {revision}: {error}"))
+}
+
+#[test]
+fn the_workspace_frontier_only_improves_vr_01() {
+    vr_01(&root()).expect("the Verdant frontier ratchet holds");
+}
+
+fn frontier_fixture(lifted: usize, residue: usize, effect: usize) -> Register {
+    let statuses = [
+        (lifted, Status::Lifted("definition".into())),
+        (residue, Status::Residue("mir".into(), "unlifted".into())),
+        (effect, Status::Effect("io".into())),
+    ];
+    let rows = statuses
+        .into_iter()
+        .flat_map(|(count, status)| std::iter::repeat_n(status, count))
+        .enumerate()
+        .map(|(index, status)| {
+            let function = format!("fixture::function_{index}");
+            (
+                kappa(&function, "fn fixture() {}"),
+                Row {
+                    function,
+                    status,
+                    divergence: None,
+                },
+            )
+        })
+        .collect();
+    Register { rows }
+}
+
+#[test]
+fn an_improving_measure_cannot_mask_a_frontier_regression_vr_01() {
+    let parent = frontier_fixture(4, 2, 2);
+    assert!(compare_frontier(&parent, &parent).is_ok());
+    assert!(compare_frontier(&frontier_fixture(5, 1, 2), &parent).is_ok());
+    for (candidate, diagnostic) in [
+        (
+            frontier_fixture(3, 1, 2),
+            "lifted functions fell from 4 to 3",
+        ),
+        (
+            frontier_fixture(5, 3, 0),
+            "residue functions grew from 2 to 3",
+        ),
+        (
+            frontier_fixture(5, 1, 4),
+            "unlifted functions grew from 4 to 5",
+        ),
+    ] {
+        let refusal =
+            compare_frontier(&candidate, &parent).expect_err("a worse measure is refused");
+        assert!(refusal.contains(diagnostic), "{refusal}");
+    }
+}
+
+#[test]
+fn missing_or_misstated_frontier_evidence_is_refused_vr_01() {
+    let valid = frontier_fixture(4, 2, 2).to_text();
+    let misstated = valid.replacen("lifted = 4", "lifted = 40", 1);
+    assert_ne!(valid, misstated, "the plant changes a measured count");
+    let no_parent = closure_ue_18("verdant-no-parent", None, &valid);
+    let bad_head = closure_ue_18("verdant-bad-head", Some(&valid), &misstated);
+    let bad_parent = closure_ue_18("verdant-bad-parent", Some(&misstated), &valid);
+    let control = closure_ue_18("verdant-control", Some(&valid), &valid);
+
+    assert!(vr_01(&no_parent)
+        .expect_err("missing parent")
+        .contains("no parent"));
+    assert!(vr_01(&bad_head)
+        .expect_err("misstated head")
+        .contains("head frontier"));
+    assert!(vr_01(&bad_parent)
+        .expect_err("misstated parent")
+        .contains("parent frontier"));
+    assert!(vr_01(&control).is_ok());
+    for dir in [no_parent, bad_head, bad_parent, control] {
+        std::fs::remove_dir_all(dir).expect("remove scratch closure");
     }
 }
 
