@@ -205,3 +205,151 @@ impl IrTerminator {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod ir_tests {
+    use super::*;
+    use crate::mir::spec::{
+        MirAggregateKind, MirAssertKind, MirBinOp, MirBorrowKind, MirCastKind,
+        MirNonDivergingIntrinsic, MirOperand, MirProjectionElem, MirRuntimeChecks, MirRvalue,
+        MirStatementKind, MirTerminatorKind, MirUnOp,
+    };
+
+    // Kinds the parser reads no further than their kind (TEST-03): rustc
+    // 1.97.1's dumps of a scratch crate `kinds` (`#![feature(explicit_tail_calls)]`
+    // and these functions), made as the dumps in `mir::lower`'s tests are:
+    //
+    //   RUSTC_BOOTSTRAP=1 rustc --edition 2021 --crate-type lib --crate-name kinds
+    //     -Ztrim-diagnostic-paths=no -Zdump-mir=ElaborateBoxDerefs
+    //     -Coverflow-checks=on -Cdebug-assertions=off --emit=mir
+    //     -Zdump-mir-dir=<dir> <file>
+
+    /// `kinds`' `pub fn zeros() -> [u8; 4] { [0; 4] }`: an array repeat.
+    pub(crate) const ZEROS: &str = "// MIR for `zeros` before ElaborateBoxDerefs
+
+fn zeros() -> [u8; 4] {
+    let mut _0: [u8; 4];
+
+    bb0: {
+        _0 = [const 0_u8; 4];
+        return;
+    }
+}
+";
+
+    /// `kinds`' `pub fn tail(x: u32) -> u32 { become id(x) }`: an explicit tail call.
+    pub(crate) const TAIL: &str = "// MIR for `tail` before ElaborateBoxDerefs
+
+fn tail(_1: u32) -> u32 {
+    debug x => _1;
+    let mut _0: u32;
+    let mut _2: !;
+    let mut _3: u32;
+
+    bb0: {
+        StorageLive(_2);
+        StorageLive(_3);
+        _3 = copy _1;
+        tailcall id(move _3);
+    }
+}
+";
+
+    /// `kinds`' `pub fn pause() { unsafe { core::arch::asm!(`nop`) } }`: inline assembly.
+    pub(crate) const PAUSE: &str = "// MIR for `pause` before ElaborateBoxDerefs
+
+fn pause() -> () {
+    let mut _0: ();
+
+    bb0: {
+        _0 = const ();
+        asm!(\"nop\", options()) -> [return: bb1, unwind unreachable];
+    }
+
+    bb1: {
+        return;
+    }
+}
+";
+
+    /// The one body of `text`.
+    fn body(text: &str) -> IrBody {
+        let mut read = super::super::parse::bodies(text);
+        assert_eq!(read.len(), 1, "one body");
+        read.remove(0)
+    }
+
+    #[test]
+    fn a_line_the_parser_cannot_read_is_kept_as_its_kind_and_text() {
+        assert_eq!(
+            body(ZEROS).blocks[0].statements[0],
+            IrStatement::Assign(
+                IrPlace {
+                    local: 0,
+                    projection: Vec::new(),
+                },
+                IrRvalue::Other(spec::MirRvalue::Repeat, "[const 0_u8; 4]".to_string())
+            )
+        );
+        assert_eq!(
+            body(TAIL).blocks[0].terminator,
+            IrTerminator::Other(
+                spec::MirTerminatorKind::TailCall,
+                "tailcall id(move _3)".to_string()
+            )
+        );
+        let pause = body(PAUSE);
+        assert_eq!(
+            pause.blocks[0].terminator,
+            IrTerminator::Other(
+                spec::MirTerminatorKind::InlineAsm,
+                "asm!(\"nop\", options()) -> [return: bb1, unwind unreachable]".to_string()
+            )
+        );
+        // A terminator kept as text goes nowhere the lowering follows.
+        assert!(pause.blocks[0].terminator.successors().is_empty());
+    }
+
+    #[test]
+    fn every_spec_kind_round_trips_through_the_coverage_report() {
+        let mut kinds: Vec<&str> = Vec::new();
+        kinds.extend(MirStatementKind::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirNonDivergingIntrinsic::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirTerminatorKind::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirRvalue::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirOperand::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirRuntimeChecks::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirProjectionElem::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirBorrowKind::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirCastKind::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirAggregateKind::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirBinOp::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirUnOp::ALL.iter().map(|k| k.path()));
+        kinds.extend(MirAssertKind::ALL.iter().map(|k| k.path()));
+        let report = super::super::coverage::report();
+        // Each row, `#   <path>: lowered: ..` or `#   <path>: residue: ..`,
+        // read back to its kind's path.
+        let mut rows: Vec<&str> = Vec::new();
+        let mut lowered = 0;
+        for line in report.lines().filter_map(|l| l.strip_prefix("#   ")) {
+            let (path, how) = line.split_once(": ").expect("a row names its kind");
+            assert!(
+                how.starts_with("lowered: ") || how.starts_with("residue: "),
+                "{line}"
+            );
+            lowered += usize::from(how.starts_with("lowered: "));
+            rows.push(path);
+        }
+        assert_eq!(rows, kinds);
+        let unique: std::collections::BTreeSet<&str> = kinds.iter().copied().collect();
+        assert_eq!(unique.len(), kinds.len(), "a kind's path names one kind");
+        assert!(
+            report.starts_with(&format!(
+                "# MIR kinds at toolchain {}: {lowered} of {} lowered;",
+                spec::TOOLCHAIN,
+                kinds.len()
+            )),
+            "{report}"
+        );
+    }
+}
