@@ -92,7 +92,7 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
             // behaviour the gate is looking for.
             continue;
         }
-        let code = line.split("//").next().unwrap_or("");
+        let code = uncommented(line);
         if test.is_none() && line.starts_with("#[cfg(test)]") {
             test = Some(TestItem::at(depth));
         }
@@ -111,6 +111,23 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
         }
     }
     out
+}
+
+/// `line` up to its first `//` outside a string or character literal: a URL
+/// in a string (`"https://..."`) is code, not the start of a comment.
+fn uncommented(line: &str) -> &str {
+    let mut slash = None;
+    for c in Scan::new(line) {
+        if !c.quoted && c.ch == '/' {
+            if let Some(at) = slash {
+                return &line[..at];
+            }
+            slash = Some(c.at);
+        } else {
+            slash = None;
+        }
+    }
+    line
 }
 
 /// What a `#[cfg(test)]` attribute applies to, as far as the scan needs.
@@ -584,6 +601,7 @@ mod tests {
             "#[cfg(test)]\nstatic S2: [u8; 2] = [1, 2];\n#[cfg(test)]\nstatic R: Result<(), std::fmt::Error> = Ok(());\n",
             "pub fn m(k: u8) -> u8 {\n    match k {\n        #[cfg(test)]\n        Kind::Probe => 1,\n        _ => 0,\n    }\n}\n#[cfg(test)]\nfn p() -> Result<(), std::fmt::Error> { Ok(()) }\n",
             "#[cfg(test)]\n#[allow(\n    dead_code,\n)]\nmod tests {\n    fn g() -> Result<(), std::fmt::Error> { Ok(()) }\n}\n",
+            "#[cfg(test)]\nfn url() -> Result<(), std::fmt::Error> { let _u = \"https://example.com\"; Ok(()) }\n",
         ];
         for plant in braceless.iter().chain(exempt.iter()) {
             let root = shipped_crate(&format!("{plant}{shipped}"));
