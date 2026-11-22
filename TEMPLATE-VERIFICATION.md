@@ -620,3 +620,4 @@ test run, the file restored:
 | (l) the test-item scanner forgets a string continued onto the next line | `a_continued_string_does_not_end_the_test_module` |
 | (m) only `'{'` and `'}'` read as character literals, so `'"'` opens a string (Codex review) | `a_quote_character_opens_no_string` |
 | (n) no raw-string openers, so `r#"""#` ends its line inside a string (Codex review) | `a_raw_string_closes_at_its_own_delimiter` |
+| (o) block comments read as code, so a quote in `/* ... */` opens a string; and `//*` read as a block comment (afflom's review) | `a_block_comment_opens_no_string` |
