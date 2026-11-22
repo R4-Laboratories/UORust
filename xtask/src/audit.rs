@@ -274,6 +274,19 @@ fn kind_of(rest: &str) -> Kind {
     Kind::Item
 }
 
+/// How many characters after the opening `'` a character literal at the
+/// start of `text` holds (its character, any escape, and the closing `'`),
+/// or `None` when the `'` opens a lifetime or a label instead. `'"'` is a
+/// character, not the start of a string, and `'{'` is not a brace.
+fn char_literal(text: &str) -> Option<u8> {
+    let mut chars = text.strip_prefix('\'')?.chars();
+    match (chars.next()?, chars.next()?) {
+        ('\\', _) => (chars.next()? == '\'').then_some(3),
+        (_, '\'') => Some(2),
+        _ => None,
+    }
+}
+
 /// One character of a line, with whether it sits in a string or character
 /// literal and the brace depth change it makes.
 struct Char {
@@ -334,11 +347,8 @@ impl Iterator for Scan<'_> {
         } else if ch == '"' {
             self.string = true;
             true
-        } else if ["'{'", "'}'"]
-            .iter()
-            .any(|l| self.text[at..].starts_with(l))
-        {
-            self.literal = 2;
+        } else if let Some(rest) = char_literal(&self.text[at..]) {
+            self.literal = rest;
             true
         } else {
             false
@@ -713,5 +723,28 @@ mod tests {
             !error.contains("std::fmt::Error"),
             "test code must stay exempt: {error}"
         );
+    }
+
+    /// A double quote written as a character (`'"'`, `'\"'`) opens no string,
+    /// so the module still ends where it does and the shipped item after it
+    /// is read (Codex review of C10b).
+    #[test]
+    fn a_quote_character_opens_no_string() {
+        for quote in [r#"'"'"#, r#"'\"'"#, r"'\''", r"'\\'"] {
+            let source = format!("#[cfg(test)]\nmod tests {{\n    fn t() {{\n        let q = {quote};\n    }}\n    fn u() -> Result<(), std::fmt::Error> {{ Ok(()) }}\n}}\npub fn f() -> Result<(), std::io::Error> {{ Ok(()) }}\n");
+            let root = shipped_crate(&source);
+            let error = audit_limits(&root)
+                .expect_err("the shipped f is read")
+                .to_string();
+            assert!(
+                error.contains("std::io::Error"),
+                "{quote}: f must be refused: {error}"
+            );
+            assert!(
+                !error.contains("std::fmt::Error"),
+                "{quote}: test code must stay exempt: {error}"
+            );
+        }
+        assert_eq!(char_literal("'a> x"), None, "a lifetime is not a character");
     }
 }
