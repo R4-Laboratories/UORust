@@ -660,3 +660,53 @@ and the tests pin that refusal (`Residue::Statements`). An enum payload
 changed in place through `&mut` is refused at the reference, before
 `updated`, so the tests pin an enum payload update as an assignment of the
 whole value, to a field or to a local.
+
+## MIR lowering pins (TEST-03)
+
+The MIR path's lowering, its core link, its intrinsic table and its IR now
+each have tests that assert the LexLean a case lowers to, or its exact
+`Residue`. Every lowered case is a real dump: rustc 1.97.1, the pinned
+toolchain, dumped scratch crates in the SDK image with the `mir::FLAGS` dump
+flags, and each constant names the function it came from. Every expected
+fragment was read from the lowering's output. The tests sit in the trailing
+`mod tests` of `mir/lower.rs` and in new modules at the end of `mir/link.rs`,
+`mir/intrinsic.rs` and `mir/ir.rs`, so no register row moves, and no product
+code changed, so `frontier.toml` is unchanged.
+
+- `binary_on` (workspace scope, `core: None`): add, sub and mul with their
+  overflow theorems, shl and shr under their bound, and unsigned and signed
+  `Lt`.
+- Memory: a deref of `&u32`, a tuple field, and an array index under its
+  bounds theorem.
+- `int_intrinsic`: ctpop, ctlz, cttz, bswap, rotate_left and unchecked_add,
+  lowered in core's scope against a `CoreLink` whose declarations are a
+  scratch `library/core/src/intrinsics/mod.rs` of `#[rustc_intrinsic]`
+  declarations. Outside core's scope each is the residue
+  `TerminatorKind::Call: intrinsics::<name>`.
+- `CoreLink` over the `bool` dumps of `tests/fixtures/core`, read at run
+  time: how bodies and impls are kept, how a call's path is found, and how an
+  instance binds a call's type arguments.
+- The intrinsic table's names are unique.
+- The parser keeps an array repeat, a tail call and inline assembly as their
+  kinds and text. The lowering reads the repeat from its text and refuses the
+  other two by their kinds. Every `spec` kind is one row of
+  `mir::coverage::report()`, in order, and reads back to its path.
+
+Each plant made in `~/w7` in the pinned SDK image, the family's tests run, the
+file restored:
+
+| Family | Plant | Test that refused it |
+| --- | --- | --- |
+| `binary_on` | unsigned `Lt` emitted as `(x <=? y)` (`lower.rs:4687`) | `comparisons_lower_by_signedness` |
+| memory | the index helper named `mirAt<T>` instead of `mirIndex<T>` (`lower.rs:3962`) | `an_array_index_reads_under_its_bounds_theorem` |
+| `int_intrinsic` | `unchecked_add` lowered as `SubUnchecked` (`lower.rs:6164`) | `unchecked_add_has_cores_precondition_as_a_theorem` |
+| `CoreLink` | `path` takes a lone last segment only when the body's path does not end with the call's (`link.rs:586`) | `a_call_finds_its_body_by_its_last_segments` |
+| intrinsic table | a second `rotate_left` row in place of `rotate_right` (`intrinsic.rs:93`) | `table_keys_are_unique` |
+| IR parser | a tail call kept as `Yield` (`parse.rs:985`) | `a_line_the_parser_cannot_read_is_kept_as_its_kind_and_text` |
+| coverage report | the `UnOp` rows left out of `table()` (`coverage.rs:252`) | `every_spec_kind_round_trips_through_the_coverage_report` |
+
+Not pinned: lowering that needs a target data layout. A raw pointer read and
+`transmute` resolve through non-empty `layouts`, and these tests lower with
+none, so GAP-TEST-03 keeps them open. No `core` dump in `tests/fixtures/core`
+calls an integer intrinsic or an arithmetic operator, so those cases come
+from the scratch dumps instead.

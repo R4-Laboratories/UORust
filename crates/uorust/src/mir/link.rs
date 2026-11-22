@@ -1262,3 +1262,93 @@ impl CoreLink {
         })
     }
 }
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+
+    /// The link of core's `bool` dumps in `tests/fixtures/core`, read at
+    /// run time, with the declarations of its `library/core/src`.
+    fn bool_link() -> CoreLink {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/core");
+        let dir = root.join("mir/bool");
+        let mut texts: Vec<(String, String)> = std::fs::read_dir(&dir)
+            .expect("reads the dumps")
+            .map(|e| {
+                let p = e.expect("an entry").path();
+                let name = p
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or_default()
+                    .to_string();
+                (name, std::fs::read_to_string(&p).expect("reads a dump"))
+            })
+            .collect();
+        texts.sort();
+        CoreLink::new(
+            super::super::core::core_decls(&root),
+            &root,
+            texts.iter().map(|(n, t)| (n.as_str(), t)),
+        )
+    }
+
+    /// The path core's `bool` dumps print `then_some` by: its impl's span.
+    const THEN_SOME: &str = "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some";
+
+    #[test]
+    fn a_dump_is_kept_by_its_path_and_its_impl_by_its_span() {
+        let link = bool_link();
+        assert_eq!(link.bodies[THEN_SOME].len(), 1);
+        // The inherent impl's methods also by its type, as calls name them.
+        assert!(link.bodies.contains_key("bool::bool::then_some"));
+        assert_eq!(link.lasts["then_some"], vec![THEN_SOME.to_string()]);
+        assert_eq!(
+            link.impls["library/core/src/bool.rs:5:1: 5:10"],
+            (None, "bool".to_string())
+        );
+    }
+
+    #[test]
+    fn a_call_finds_its_body_by_its_last_segments() {
+        let link = bool_link();
+        assert_eq!(link.path("then_some").as_deref(), Some(THEN_SOME));
+        assert_eq!(
+            link.path("bool::then_some").as_deref(),
+            Some("bool::bool::then_some")
+        );
+        assert_eq!(link.path("bool::nothing"), None);
+        assert_eq!(link.path("core::bool::<impl bool>::then_some"), None);
+    }
+
+    #[test]
+    fn an_instance_binds_the_calls_type_arguments() {
+        let link = bool_link();
+        let args = [Some("bool".to_string()), Some("u8".to_string())];
+        let inst = link
+            .instance(
+                "core::bool::<impl bool>::then_some::<u8>",
+                &args,
+                "std::option::Option<u8>",
+            )
+            .expect("an instance");
+        assert_eq!(inst.path, THEN_SOME);
+        assert_eq!(inst.bound, vec![("T".to_string(), "u8".to_string())]);
+        assert!(
+            inst.text.contains(&format!(
+                "fn {THEN_SOME}(_1: bool, _2: u8) -> Option<u8> {{"
+            )),
+            "{}",
+            inst.text
+        );
+        assert!(
+            inst.text.contains("_0 = Option::<u8>::Some(move _4);"),
+            "{}",
+            inst.text
+        );
+        assert_eq!(
+            link.instance("bool::nothing::<u8>", &args, "u8")
+                .map(|i| i.path),
+            None
+        );
+    }
+}

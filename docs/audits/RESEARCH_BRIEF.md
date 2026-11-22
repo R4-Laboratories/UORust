@@ -314,6 +314,38 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 - **GAP-TEST-03** MAJOR, L. MIR lowering unpinned beyond 11 digests: `binary_on`,
   `int_intrinsic`, memory/pointers (mir/lower.rs:4610-8490); `mir/link.rs`,
   `intrinsic.rs`, `ir.rs`, `spec.rs` have 0 tests. PARTIAL (R1).
+  **RESOLVED** (Sprint 4, C12b), except layout-dependent lowering. Each case
+  is a real rustc 1.97.1 dump of a scratch crate, lowered by `lower`, and each
+  test asserts the fragment it lowers to or its exact `Residue`. Each family's
+  plant fails its test (`TEMPLATE-VERIFICATION.md`, TEST-03). By family:
+  - `binary_on`, in the trailing `mod tests` of `mir/lower.rs` (from :8659):
+    `checked_add_sub_and_mul_lower_with_their_overflow_theorems`,
+    `shifts_lower_through_a_power_of_two_under_their_bound`,
+    `comparisons_lower_by_signedness`;
+  - memory: `a_deref_of_a_reference_is_its_value`,
+    `a_field_projection_is_the_tuples_item`,
+    `an_array_index_reads_under_its_bounds_theorem`;
+  - `int_intrinsic`, through a `CoreLink` over a scratch
+    `library/core/src/intrinsics/mod.rs` (`lowered_in_core`):
+    `ctpop_is_the_count_of_ones`, `ctlz_is_the_width_less_the_bit_length`,
+    `cttz_of_zero_is_the_width`, `bswap_moves_each_byte_to_its_mirror`,
+    `rotate_left_takes_its_amount_modulo_the_width`,
+    `unchecked_add_has_cores_precondition_as_a_theorem`,
+    `an_intrinsic_call_outside_cores_scope_is_a_call_residue`;
+  - `mir/link.rs` `link_tests` (:1267), over `tests/fixtures/core` read at run
+    time: `a_dump_is_kept_by_its_path_and_its_impl_by_its_span`,
+    `a_call_finds_its_body_by_its_last_segments`,
+    `an_instance_binds_the_calls_type_arguments`;
+  - `mir/intrinsic.rs` `table_tests` (:113): `table_keys_are_unique`;
+  - `mir/ir.rs` `ir_tests` (:210):
+    `a_line_the_parser_cannot_read_is_kept_as_its_kind_and_text`,
+    `every_spec_kind_round_trips_through_the_coverage_report`, with
+    `a_kind_kept_as_text_lowers_from_its_text_or_names_its_kind` in
+    `mir/lower.rs`.
+  `spec.rs` is generated and has no tests of its own; its kinds are pinned
+  through the coverage report. Still open: lowering that needs a target data
+  layout (raw pointer reads, `transmute`), which these tests, lowering with no
+  `layouts`, do not reach.
 - **GAP-TEST-04** MAJOR, M. No byte golden for `embed_project`
   (embed.rs:4092), bridge project/verify, `layouts.json`, certify manifest render
   (CRATE-22..27). PARTIAL (R1).
@@ -478,7 +510,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-SEC-12 | SEC | MAJOR | S | yes | CONFIRMED |
 | GAP-TEST-01 | TEST | MAJOR | L | no | RESOLVED |
 | GAP-TEST-02 | TEST | MAJOR | L | no | RESOLVED |
-| GAP-TEST-03 | TEST | MAJOR | L | no | PARTIAL |
+| GAP-TEST-03 | TEST | MAJOR | L | no | RESOLVED (layout-dependent lowering open) |
 | GAP-TEST-04 | TEST | MAJOR | M | no | PARTIAL |
 | GAP-TEST-06 | TEST | MAJOR | L | no | PARTLY RESOLVED |
 | GAP-DEPS-01 | DEPS | MINOR | S | no | CONFIRMED |
