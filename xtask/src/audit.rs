@@ -87,10 +87,10 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
     let mut test: Option<TestItem> = None;
     // Whether the line starts inside a string literal that an earlier line
     // opened and continued (`\` at its end, or a literal newline).
-    let mut string = false;
+    let mut string = Open::Code;
     for (i, raw) in text.lines().enumerate() {
         let line = raw.trim();
-        if !string && (line.starts_with("//") || line.starts_with("#!")) {
+        if string == Open::Code && (line.starts_with("//") || line.starts_with("#!")) {
             // A `#![deny(...)]` or a comment states policy; it never is the
             // behaviour the gate is looking for.
             continue;
@@ -98,7 +98,7 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
         let within = string;
         let code = uncommented(line, within);
         string = Scan::within(code, within).ends_in_string();
-        if test.is_none() && !within && line.starts_with("#[cfg(test)]") {
+        if test.is_none() && within == Open::Code && line.starts_with("#[cfg(test)]") {
             test = Some(TestItem::at(depth));
         }
         match test.as_mut() {
@@ -121,7 +121,7 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
 /// `line` up to its first `//` outside a string or character literal: a URL
 /// in a string (`"https://..."`) is code, not the start of a comment.
 /// `within` is whether the line starts inside a string an earlier line opened.
-fn uncommented(line: &str, within: bool) -> &str {
+fn uncommented(line: &str, within: Open) -> &str {
     let mut slash = None;
     for c in Scan::within(line, within) {
         if !c.quoted && c.ch == '/' {
@@ -177,7 +177,7 @@ impl TestItem {
 
     /// Read one line of the item; true when the item ends on it. `depth`
     /// tracks every brace of the line, including any after the item's end.
-    fn read(&mut self, code: &str, within: bool, depth: &mut i32) -> bool {
+    fn read(&mut self, code: &str, within: Open, depth: &mut i32) -> bool {
         let mut ended = false;
         for c in Scan::within(code, within) {
             *depth += c.brace;
@@ -296,35 +296,64 @@ struct Char {
     brace: i32,
 }
 
-/// The characters of a line, literal-aware: a string literal, and a
-/// character literal of a brace (`'{'`), are quoted.
+/// Whether a line, at some point, is in code or inside a string literal: a
+/// plain one (`"..."`, with escapes) or a raw one (`r#"..."#`) closed only by
+/// a quote and its count of `#`. A literal can span lines, so this is what
+/// one line hands the next.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Open {
+    Code,
+    Plain,
+    Raw(usize),
+}
+
+/// The length of the raw string opener (`r"`, `r#"`, `br##"`, ...) that
+/// starts `text`, and its count of `#`; `None` when `text` starts no raw
+/// string. `previous` is the character before, which must not continue an
+/// identifier (`bar"` is not one).
+fn raw_opener(text: &str, previous: Option<char>) -> Option<(usize, usize)> {
+    if previous.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+        return None;
+    }
+    let rest = text.strip_prefix('b').unwrap_or(text);
+    let after = rest.strip_prefix('r')?;
+    let hashes = after.len() - after.trim_start_matches('#').len();
+    after[hashes..]
+        .starts_with('"')
+        .then(|| (text.len() - after.len() + hashes + 1, hashes))
+}
+
+/// The characters of a line, literal-aware: string literals (plain or raw,
+/// carried across lines) and character literals are quoted.
 struct Scan<'a> {
     chars: std::str::CharIndices<'a>,
     text: &'a str,
-    string: bool,
+    open: Open,
     escaped: bool,
-    /// Characters still inside a character literal.
-    literal: u8,
+    /// Characters still inside a character literal or a raw opener/closer.
+    literal: usize,
+    previous: Option<char>,
 }
 
 impl<'a> Scan<'a> {
-    /// The characters of a line that starts inside a string literal when
-    /// `string` is true: one an earlier line opened and continued.
-    fn within(text: &'a str, string: bool) -> Self {
+    /// The characters of a line that starts as `open` leaves it: in code,
+    /// or inside a string literal an earlier line opened and continued.
+    fn within(text: &'a str, open: Open) -> Self {
         Scan {
             chars: text.char_indices(),
             text,
-            string,
+            open,
             escaped: false,
             literal: 0,
+            previous: None,
         }
     }
 
-    /// Whether the line ends inside a string literal, which the next line
+    /// How the line ends: in code, or inside a string literal the next line
     /// then continues.
-    fn ends_in_string(mut self) -> bool {
+    fn ends_in_string(mut self) -> Open {
         for _ in self.by_ref() {}
-        self.string
+        self.open
     }
 }
 
@@ -333,22 +362,34 @@ impl Iterator for Scan<'_> {
 
     fn next(&mut self) -> Option<Char> {
         let (at, ch) = self.chars.next()?;
+        let previous = self.previous.replace(ch);
         let quoted = if self.literal > 0 {
             self.literal -= 1;
             true
-        } else if self.string {
+        } else if self.open == Open::Plain {
             match (self.escaped, ch) {
                 (true, _) => self.escaped = false,
                 (false, '\\') => self.escaped = true,
-                (false, '"') => self.string = false,
+                (false, '"') => self.open = Open::Code,
                 _ => {}
             }
             true
+        } else if let Open::Raw(hashes) = self.open {
+            let rest = &self.text[at + 1..];
+            if ch == '"' && rest.len() >= hashes && rest.bytes().take(hashes).all(|b| b == b'#') {
+                self.literal = hashes;
+                self.open = Open::Code;
+            }
+            true
         } else if ch == '"' {
-            self.string = true;
+            self.open = Open::Plain;
             true
         } else if let Some(rest) = char_literal(&self.text[at..]) {
-            self.literal = rest;
+            self.literal = usize::from(rest);
+            true
+        } else if let Some((length, hashes)) = raw_opener(&self.text[at..], previous) {
+            self.literal = length - 1;
+            self.open = Open::Raw(hashes);
             true
         } else {
             false
@@ -746,5 +787,39 @@ mod tests {
             );
         }
         assert_eq!(char_literal("'a> x"), None, "a lifetime is not a character");
+    }
+
+    /// A raw string closes only at a quote followed by its own count of `#`,
+    /// so `r#"""#` (an odd number of quotes) opens nothing that outlives it,
+    /// and a raw string that spans lines keeps its braces quoted (Codex
+    /// review of C12b).
+    #[test]
+    fn a_raw_string_closes_at_its_own_delimiter() {
+        for raw in [
+            "r#\"\"\"#",
+            "r\"{\"",
+            "br##\"\"#}\"##",
+            "r#\"{\n            }\n        \"#",
+        ] {
+            let source = format!("#[cfg(test)]\nmod tests {{\n    fn t() {{\n        let q = {raw};\n    }}\n    fn u() -> Result<(), std::fmt::Error> {{ Ok(()) }}\n}}\npub fn f() -> Result<(), std::io::Error> {{ Ok(()) }}\n");
+            let root = shipped_crate(&source);
+            let error = audit_limits(&root)
+                .expect_err("the shipped f is read")
+                .to_string();
+            assert!(
+                error.contains("std::io::Error"),
+                "{raw}: f must be refused: {error}"
+            );
+            assert!(
+                !error.contains("std::fmt::Error"),
+                "{raw}: test code must stay exempt: {error}"
+            );
+        }
+        assert_eq!(raw_opener("r#\"x\"#", None), Some((3, 1)));
+        assert_eq!(
+            raw_opener("r\"x\"", Some('a')),
+            None,
+            "`ar\"` is not a raw opener"
+        );
     }
 }
