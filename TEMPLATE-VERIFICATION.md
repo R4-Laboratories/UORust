@@ -617,3 +617,46 @@ test run, the file restored:
 | (i) check-model never compares the file | `a_stale_conformance_is_refused` |
 | (j) the `pull_request_target` check dropped | `audit_with_refuses_each_planted_defect` |
 | (k) a missing `template.lock` accepted | `audit_with_refuses_each_planted_defect` |
+
+## Translator pins in lift.rs (TEST-02)
+
+The arms of the translator in `crates/uorust/src/lift.rs` that no test
+reached now each have a test that feeds a function through `lift()` and
+asserts a fragment of the LexLean the arm emits, and, for an arm that
+refuses, the exact `Residue`. Every expected fragment was read from the
+translator's output, not written by hand. The 61 tests and their helpers sit
+at the end of the trailing `mod tests`, so no register row moves, and no
+product code changed, so `frontier.toml` is unchanged.
+
+Two helpers join `lift()`:
+
+- `lift_modules` gives each function of several modules its own `Candidate`
+  and lifts them together through `lift_all`. A function name two modules
+  declare is keyed by its module, and each module reads it as its own, the
+  one its `use` names, or none. A type `<Module><Name>` is the `<Name>` its
+  module, and a module that imports it, reads.
+- `lift_display` lifts a `Display` impl's `fmt` with its formatter, which is
+  how `write!` reaches `write_macro`.
+
+Each plant made in `~/w7` in the pinned SDK image, the lift tests run, the
+file restored:
+
+| Family | Plant | Test that refused it |
+| --- | --- | --- |
+| text methods (`text_method`) | `textReplace` given its pattern and replacement swapped | `text_replace_lifts_to_the_prelude` |
+| integer arms (`method_nat_abs_diff`) | the `then` branch subtracts the larger from the smaller | `nat_abs_diff_and_midpoint_stay_in_range` |
+| Option and Result (`wrapped_method`) | `ok_or`'s error wrapped in extra parentheses | `option_ok_or_and_result_err_swap_the_wrapper` |
+| list combinators (`comb_rev`) | each head prepended instead of appended | `list_rev_appends_each_head_after_the_rest` |
+| `cast_value` | a narrowing cast's remainder given a default of 1 | `a_narrowing_unsigned_cast_keeps_the_low_bits` |
+| comparison | `a > b` on naturals emitted as `(a <? b)` | `naturals_compare_by_the_nat_tests`, and four tests whose closures compare by `>` |
+| `updated` | a text update joins the piece before the text | `text_pushes_join_the_piece_after_the_text` |
+| cross-candidate (`lift_all`, `mutual_group`) | a mutual group labelled `<name>Group` instead of `<name>Mutual` | `a_mutual_group_lifts_as_one` |
+
+Not pinned as lifting: `pow`, `checked_pow`, `abs`, `signum`, `rem_euclid`,
+`count_ones`, `Option::xor`, and the iterator `max`, `product` and `step_by`
+have no arm, so the tests pin their `method call .<name>` residue instead. An
+update of a field's field is refused as a statement before `updated` runs,
+and the tests pin that refusal (`Residue::Statements`). An enum payload
+changed in place through `&mut` is refused at the reference, before
+`updated`, so the tests pin an enum payload update as an assignment of the
+whole value, to a field or to a local.
