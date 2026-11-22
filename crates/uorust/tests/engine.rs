@@ -13035,3 +13035,59 @@ pub fn read(mut countdown:u8,x:u32)->u32 {
         .any(|r| r["function"].as_str() == Some(caller)));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn compiler_revisits_foreign_source_fields_ue_132() {
+    let dir = scratch("foreign-view", &[
+        ("Cargo.toml", "[package]\nname='foreign_view'\nversion='0.1.0'\nedition='2021'\n[workspace]\n[dependencies]\nserde_json='=1.0.114'\n"),
+        ("src/lib.rs", r#"
+pub struct Holder {pub payload:serde_json::Error,pub ready:bool}
+impl Holder {
+    pub fn ready(&self)->bool {self.ready}
+    pub fn foreign(&self)->bool {self.payload.is_io()}
+}
+"#),
+    ]);
+    let dumps = dumped(&dir, "foreign-view");
+    let mut opts = options("foreign_view");
+    let source = uorust::project_workspace(&dir, &opts).unwrap();
+    let foreign = frontier_rows(&source, "foreign");
+    let row = |name: &str| format!("foreign_view::Holder::{name}");
+    assert!(foreign
+        .iter()
+        .any(|r| r["function"].as_str() == Some(&row("ready"))));
+    opts.mir = Some(mir_options(
+        dumps.clone(),
+        Default::default(),
+        uorust::mir::Trial::All,
+    ));
+    let trial = uorust::project_workspace(&dir, &opts).unwrap();
+    assert!(
+        text(&trial, uorust::mir::CANDIDATES).contains(&row("ready")),
+        "independent field has no native candidate"
+    );
+    let cache = dir.join("verdicts.toml");
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("foreign_view"),
+        &dumps,
+        &cache,
+        &dir.join("trial"),
+        8,
+    )
+    .unwrap();
+    assert_eq!(proof.refused, 0, "{proof:?}");
+    opts.mir = Some(mir_options(
+        dumps,
+        verdicts(&cache),
+        uorust::mir::Trial::Off,
+    ));
+    let accepted = uorust::project_workspace(&dir, &opts).unwrap();
+    assert!(frontier_rows(&accepted, "lifted")
+        .iter()
+        .any(|r| r["function"].as_str() == Some(&row("ready"))));
+    assert!(frontier_rows(&accepted, "foreign")
+        .iter()
+        .any(|r| r["function"].as_str() == Some(&row("foreign"))));
+    std::fs::remove_dir_all(dir).unwrap();
+}

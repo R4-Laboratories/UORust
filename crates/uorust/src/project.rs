@@ -5520,6 +5520,21 @@ fn mir_lift(
             .and_then(|c| c.get(local))
             .or_else(|| dumps.definitions.get(&definition_key(r)?))
     };
+    // A registry type can stop the source reader even when the compiler
+    // body only forwards that field or reads a different one. A unique
+    // source identity and a compiler body are still required for recovery.
+    let candidates: BTreeSet<_> = notes
+        .residue
+        .keys()
+        .chain(
+            notes
+                .foreign
+                .keys()
+                .filter(|p| definition_keys.contains_key(*p)),
+        )
+        .filter(|p| !notes.effects.contains_key(*p))
+        .cloned()
+        .collect();
     // Intern inferred source frames: equal constraints share one immutable type
     // environment instead of cloning the complete workspace for every body.
     let mut flow_environments = BTreeMap::new();
@@ -5528,7 +5543,7 @@ fn mir_lift(
     for r in ctx
         .all_fns()
         .into_iter()
-        .filter(|&r| ctx.product(r) && notes.residue.contains_key(&ctx.path(r)))
+        .filter(|&r| ctx.product(r) && candidates.contains(&ctx.path(r)))
     {
         let Some(body) = body_of(r) else {
             continue;
@@ -5610,8 +5625,7 @@ fn mir_lift(
     let mut todo: Vec<(FnRef, String, &crate::mir::IrBody)> = Vec::new();
     let mut callees = lifted.clone();
     let mut names: BTreeSet<String> = taken.clone();
-    let residue: Vec<String> = notes.residue.keys().cloned().collect();
-    for path in residue {
+    for path in candidates {
         let Some(&r) = product.get(&path) else {
             continue;
         };
@@ -6531,6 +6545,7 @@ fn mir_lift(
         }
         out.types.extend(t.lowered.types.iter().cloned());
         notes.residue.remove(&t.path);
+        notes.foreign.remove(&t.path);
         notes.lifted.insert(
             t.path.clone(),
             (
@@ -6583,6 +6598,11 @@ fn mir_lift(
                 .insert(t.path.clone(), (span, Residue::Mir(cause.clone())));
         }
     }
+    // Preserve the original dependency and its diagnostic on every refusal,
+    // including a failed SDK verdict. Each source identity has just one row.
+    notes
+        .residue
+        .retain(|path, _| !notes.foreign.contains_key(path));
     let mut schema_declarations = Vec::new();
     let mut emitted_schemas = BTreeSet::new();
     for ty in &out.types {

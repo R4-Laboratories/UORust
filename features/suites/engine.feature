@@ -923,3 +923,10 @@ Feature: engine
     When its earlier compiler providers cannot supply the call
     Then the native projector can select its source-bound std body
     But a foreign owner cannot borrow that body
+
+  @UE-132 @build
+  Scenario: A compiler body reads an independent field beside a foreign value
+    Given a borrowed structure with a registry dependency field and a boolean field
+    When its compiler body selects the boolean field
+    Then native verification can admit the getter with the foreign field carried abstractly
+    But a method requiring unmodeled foreign behavior keeps its foreign refusal

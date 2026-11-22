@@ -843,3 +843,9 @@ id = "UE-131"
 level = "build"
 suite = "engine"
 statement = "Qualified standard-library calls may draw on the retained std compiler capture at its exact source and target binding, preserving prior providers and refusing foreign owners"
+
+[[id]]
+id = "UE-132"
+level = "build"
+suite = "engine"
+statement = "A source refusal naming a registry dependency can enter native projection under the same compiler identity, field-view and SDK verdict rules as any other body, preserving the foreign refusal when its semantics are unavailable"
