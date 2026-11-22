@@ -5,7 +5,7 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1531 functions of product code are lifted; 898
+# Honesty report: 348 of 1532 functions of product code are lifted; 899
 # are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
@@ -363,7 +363,7 @@
 #     2 a translation the verifier has not decided yet
 #   signature: 3
 #   statements: 3
-#   type: 133
+#   type: 134
 # MIR kinds at toolchain 1.97.1: 81 of 118 lowered; every other kind is a
 # residue row that names it.
 #   StatementKind::Assign: lowered: the local holds the rvalue's value; a write through a projection is residue
@@ -488,9 +488,9 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1531
+functions = 1532
 lifted = 348
-residue = 898
+residue = 899
 foreign = 95
 effect = 190
 
@@ -890,6 +890,11 @@ cause = "type"
 functions = 3
 
 [[construct]]
+construct = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
+cause = "type"
+functions = 3
+
+[[construct]]
 construct = "Fs effect: std::fs::canonicalize"
 cause = "effect"
 functions = 2
@@ -1146,11 +1151,6 @@ functions = 2
 
 [[construct]]
 construct = "type outside the lift: &mut Vec<Decl>"
-cause = "type"
-functions = 2
-
-[[construct]]
-construct = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 cause = "type"
 functions = 2
 
@@ -8147,13 +8147,19 @@ reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "24507898bb6248ac78e13f4485cc1f7279308013957362829264a1ff684a7061"
-function = "xtask::audit::Scan<'a>::new"
+kappa = "384a16769795324b255741fc5248a934e6a3e7e92590120b8192368b7e23d7eb"
+function = "xtask::audit::Scan<'a>::ends_in_string"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "5a99997880efc6606add621212179b9c72fde4188d61c52ebb7709e0a9a6a163"
+kappa = "9c849fc7774cc3ea3d05be2c611c969b399a481d39e7edc43e1e02a7b707855a"
+function = "xtask::audit::Scan<'a>::within"
+reason = "type"
+detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
+
+[[residue]]
+kappa = "08d55dfe0ca508ab4b443a62b956361064e12f27977d89cacc7a17b32a2585e4"
 function = "xtask::audit::TestItem::read"
 reason = "mir"
 detail = "mir::Ty: audit::Scan<'_>"
@@ -8165,7 +8171,7 @@ reason = "mir"
 detail = "mir::Verdict: a translation the verifier has not decided yet"
 
 [[residue]]
-kappa = "773082f7b2e831e720e24425886f984076a7162882dbe8fbbc0e7326b5941f85"
+kappa = "ab0fa4952b987629570bdef896f984ffa7fb3fa6aabbab0d7cb51d72142b9e79"
 function = "xtask::audit::effective_lines"
 reason = "mir"
 detail = "mir::Ty: std::str::Lines<'_>"
@@ -8189,7 +8195,7 @@ reason = "mir"
 detail = "mir::Ty: std::str::CharIndices<'_>"
 
 [[residue]]
-kappa = "b5b3922f063322b431b2194a1cea7a96c29e38e4acbce22fe2325c21290267a9"
+kappa = "034f5d9db7733e5ec70cfc9954e5350e01fb11f7e18f864e5a8f4dcd4e8cb8f2"
 function = "xtask::audit::uncommented"
 reason = "mir"
 detail = "mir::Ty: audit::Scan<'_>"
