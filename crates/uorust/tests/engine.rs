@@ -12963,3 +12963,75 @@ fn source_identified_implementations_keep_separate_compiler_pairs_ue_129() {
         .any(|r| r["function"].as_str() == Some("pair_slots::<Mark as First>::apply")));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn compiler_generated_dependencies_recover_their_own_pair_ue_130() {
+    let dir = scratch("paired-generated-dependency", &[
+        ("Cargo.toml", "[package]\nname=\"pair_import\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
+        ("src/lib.rs", r#"
+pub struct Mark;
+pub trait Inspect { fn observed(x:u32)->u32; }
+extern "C" { fn external(x:u32)->u32; }
+macro_rules! implement { () => { impl Inspect for Mark {
+    #[inline(never)] fn observed(x:u32)->u32 {
+        if std::mem::size_of::<u32>() == 0 { unsafe { external(x) } } else { x }
+    }
+}}}
+implement!();
+pub fn read(mut countdown:u8,x:u32)->u32 {
+    while countdown>0 {countdown-=1;}
+    <Mark as Inspect>::observed(x)
+}
+"#),
+        (".cargo/config.toml","[build]\nrustflags=[\"-Zmir-opt-level=4\"]\n[env]\nRUSTC_BOOTSTRAP=\"1\"\n"),
+    ]);
+    let dump = dumped(&dir, "paired-generated-dependency");
+    let catalogue = std::fs::read_to_string(dump.with_extension("compiler-definitions.toml"))
+        .unwrap()
+        .parse::<toml::Table>()
+        .unwrap();
+    let row = catalogue["definition"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["identity"].as_str() == Some("<Mark as Inspect>::observed"))
+        .expect("one generated compiler method");
+    let index = dump.join("lib-pair_import/residue-mir/pairs.json");
+    let all: BTreeMap<String, String> =
+        serde_json::from_slice(&std::fs::read(&index).unwrap()).unwrap();
+    let primary = row["body_sha256"].as_str().unwrap();
+    let selected = BTreeMap::from([(primary, all.get(primary).expect("runtime body"))]);
+    // Keep only the dependency's pair. The caller must retain its primary representation.
+    std::fs::write(&index, serde_json::to_vec(&selected).unwrap()).unwrap();
+    let mut opts = options("pair_import");
+    opts.mir = Some(mir_options(
+        dump.clone(),
+        Default::default(),
+        uorust::mir::Trial::All,
+    ));
+    let files = uorust::project_workspace(&dir, &opts).unwrap();
+    let caller = "pair_import::read";
+    assert!(
+        frontier_rows(&files, "lifted")
+            .iter()
+            .any(|r| r["function"].as_str() == Some(caller)),
+        "generated dependency did not close: {:?}",
+        residue_detail(&files, caller)
+    );
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("pair_import"),
+        &dump,
+        &dir.join("verdicts.toml"),
+        &dir.join("trial"),
+        4,
+    )
+    .unwrap();
+    assert_eq!((proof.proved, proof.refused), (1, 0), "{proof:?}");
+    std::fs::write(&index, b"{}").unwrap();
+    let missing = uorust::project_workspace(&dir, &opts).unwrap();
+    assert!(!frontier_rows(&missing, "lifted")
+        .iter()
+        .any(|r| r["function"].as_str() == Some(caller)));
+    std::fs::remove_dir_all(dir).unwrap();
+}

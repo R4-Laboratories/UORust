@@ -119,6 +119,7 @@ impl Callee {
 pub(crate) struct CompilerDefinition<'a> {
     pub(crate) sysroot_unshadowed: bool,
     pub(crate) body: &'a IrBody,
+    pub(crate) runtime: Option<&'a IrBody>,
     pub(crate) types: &'a Types,
     pub(crate) source_sigs: &'a BTreeMap<String, lift::Sig>,
     pub(crate) consts: &'a BTreeMap<String, IrBody>,
@@ -1117,6 +1118,15 @@ fn through_pointer(what: &str) -> Residue {
 /// Translate one body to the definition `name`.
 pub(crate) fn lower(cx: &Cx<'_>, body: &IrBody, name: &str) -> Lift<Lowered> {
     lower_mode(cx, body, name, false)
+}
+
+/// Both closure environments and imported dependencies keep their owner's frame.
+/// A locally successful primary body always retains precedence.
+fn lower_paired(cx: &Cx<'_>, body: &IrBody, runtime: Option<&IrBody>, name: &str) -> Lift<Lowered> {
+    lower(cx, body, name).or_else(|reason| match runtime {
+        Some(alternate) => lower(cx, alternate, name).map_err(|_| reason),
+        None => Err(reason),
+    })
 }
 
 /// A changed, computed ABI for bodies whose normal-only view was refused.
@@ -6753,14 +6763,7 @@ impl Fun<'_, '_> {
             active.push(name.clone());
             let mut cx = self.cx.within(&active);
             cx.closure_scope(closure);
-            let lowered = lower(&cx, body, &name)
-                .or_else(|primary| {
-                    let alternate = cx
-                        .residual_closures
-                        .get(closure)
-                        .ok_or_else(|| primary.clone())?;
-                    lower(&cx, alternate, &name).map_err(|_| primary)
-                })
+            let lowered = lower_paired(&cx, body, cx.residual_closures.get(closure), &name)
                 .map_err(|r| kind(k, &format!("{}: {}", body.path, r.detail())))?;
             for d in lowered.decls {
                 self.aux.insert(d.name().to_string(), d);
@@ -8585,7 +8588,7 @@ impl Fun<'_, '_> {
         // frame; an enclosing library's consumer callback cannot rebind it.
         cx.consumer_dispatch = None;
         cx.compiler_scope.clone_from(&callee.name);
-        let lowered = lower(&cx, definition.body, &callee.name)?;
+        let lowered = lower_paired(&cx, definition.body, definition.runtime, &callee.name)?;
         let result = callee.threads.as_ref().map_or(&callee.result, |(t, _)| t);
         if callee.method.is_none()
             && (lowered.abi.memory

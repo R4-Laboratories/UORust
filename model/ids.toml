@@ -831,3 +831,9 @@ id = "UE-129"
 level = "build"
 suite = "engine"
 statement = "A uniquely catalogued implementation may recover its own compiler-paired body across otherwise ambiguous method paths, subject to exact source, target, body identity and the ordinary SDK proof"
+
+[[id]]
+id = "UE-130"
+level = "build"
+suite = "engine"
+statement = "A caller may recover a locally refused compiler-generated dependency from its catalogue-bound paired implementation in the dependency's own target frame and native ABI, with the caller subject to normal SDK verification"
