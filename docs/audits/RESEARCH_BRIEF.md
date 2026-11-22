@@ -191,6 +191,12 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
   CONFIRMED (R2).
 - **GAP-GATE-08** MINOR, S. R5 sanction by substring; three dead sanctioned
   names (`audit.rs:134-160`). CONFIRMED (R2).
+  **RESOLVED** (Sprint 4, C10b): `sanctioned` (`xtask/src/audit.rs:371`)
+  compares the last top-level generic argument of `Result<..>`, by its last
+  path segment, exactly with `UorustError` or `Residue`; the three dead names
+  are gone. `a_non_sanctioned_error_type_is_refused` (`audit.rs:648`) refuses
+  `Result<UorustError, String>`, `Result<(), ResidueX>` and
+  `Result<(), UorustErrors>`, all of which the substring check passed.
 - **GAP-GATE-09** MINOR, M. `check_ids` never checks ID format; scenario
   suite/statement/uniqueness unchecked; ledger duplicate IDs and feature paths
   unresolved (`crates/model/src/lib.rs:76-113`, registry.rs:52-63). PARTIAL (R2).
@@ -226,6 +232,14 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
   `ModelError::Inconsistent` refusals (`every_inconsistency_is_refused`,
   `crates/model/src/lib.rs`) are planted and asserted by their text. Still
   open, for C10b: check-model, `audit_deferral` and bootstrap `audit()`.
+  **RESOLVED** (Sprint 4, C10b): check-model's stale and missing
+  `CONFORMANCE.md` (`a_stale_conformance_is_refused`,
+  `a_missing_conformance_is_refused`, `xtask/src/main.rs:151`),
+  `audit_deferral` (`a_deferral_marker_is_refused`, `audit.rs:671`), and 19
+  refusals of bootstrap `audit()` through `audit_with`
+  (`xtask/src/bootstrap.rs:513`, `audit_with_refuses_each_planted_defect`
+  at `:1258`), each planted in a scratch copy of the real trust root and met
+  by its words.
 - **GAP-TEST-02** MAJOR, L. Translator AST paths unpinned: list combinators
   (lift.rs:6376-6952), Option/Result combinators (:5423-5643), text methods
   (:3945-4516), integer arms (:4520-4972), `cast_value` (:2819-2864),
@@ -396,7 +410,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-SEC-04 | SEC | MAJOR | M | yes | CONFIRMED |
 | GAP-SEC-06 | SEC | MAJOR | S | no | CONFIRMED |
 | GAP-SEC-12 | SEC | MAJOR | S | yes | CONFIRMED |
-| GAP-TEST-01 | TEST | MAJOR | L | no | PARTLY RESOLVED |
+| GAP-TEST-01 | TEST | MAJOR | L | no | RESOLVED |
 | GAP-TEST-02 | TEST | MAJOR | L | no | PARTIAL |
 | GAP-TEST-03 | TEST | MAJOR | L | no | PARTIAL |
 | GAP-TEST-04 | TEST | MAJOR | M | no | PARTIAL |
@@ -405,7 +419,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-DOCS-03 | DOCS | MINOR | S | no | PARTIAL |
 | GAP-GATE-05 | GATE | MINOR | M | no | RESOLVED |
 | GAP-GATE-07 | GATE | MINOR | M | no | CONFIRMED |
-| GAP-GATE-08 | GATE | MINOR | S | no | CONFIRMED |
+| GAP-GATE-08 | GATE | MINOR | S | no | RESOLVED |
 | GAP-GATE-09 | GATE | MINOR | M | no | PARTLY RESOLVED |
 | GAP-GATE-10 | GATE | MINOR | S | no | RESOLVED |
 | GAP-GATE-11 | GATE | MINOR | S | no | RESOLVED |

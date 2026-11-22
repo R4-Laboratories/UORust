@@ -5,8 +5,8 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1529 functions of product code are lifted; 897
-# are residue, 95 foreign and 189 effect rows.
+# Honesty report: 348 of 1531 functions of product code are lifted; 898
+# are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
 #   call: 1
@@ -217,7 +217,7 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 351
+#   mir::Ty: 352
 #     1 A0
 #     1 K
 #     2 audit::Scan<'_>
@@ -318,7 +318,7 @@
 #     4 std::slice::Iter<'_, lift::Ty>
 #     2 std::slice::Iter<'_, names::Cfg>
 #     1 std::slice::Iter<'_, names::Ty>
-#     5 std::str::CharIndices<'_>
+#     6 std::str::CharIndices<'_>
 #     16 std::str::Chars<'_>
 #     14 std::str::Lines<'_>
 #     2 std::str::MatchIndices<'_, &str>
@@ -488,11 +488,11 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1529
+functions = 1531
 lifted = 348
-residue = 897
+residue = 898
 foreign = 95
-effect = 189
+effect = 190
 
 [[construct]]
 construct = "type outside the lift: Fun.cx: UorustMirLowerCx.consts: IrBody.blocks: IrBlock.statements: IrStatement::Assign.0: IrPlace.projection: IrProjection::Other.0: spec::MirProjectionElem"
@@ -675,6 +675,11 @@ cause = "mir::Ty"
 functions = 6
 
 [[construct]]
+construct = "mir::Ty: std::str::CharIndices<'_>"
+cause = "mir::Ty"
+functions = 6
+
+[[construct]]
 construct = "mir::Rvalue::Discriminant: a discriminant read as a value"
 cause = "mir::Rvalue::Discriminant"
 functions = 5
@@ -711,11 +716,6 @@ functions = 5
 
 [[construct]]
 construct = "mir::Ty: std::slice::Iter<'_, ast::Stmt>"
-cause = "mir::Ty"
-functions = 5
-
-[[construct]]
-construct = "mir::Ty: std::str::CharIndices<'_>"
 cause = "mir::Ty"
 functions = 5
 
@@ -1346,6 +1346,11 @@ functions = 1
 
 [[construct]]
 construct = "calls xtask::audit::shipped_sources, which performs a Fs effect: Path::exists"
+cause = "effect"
+functions = 1
+
+[[construct]]
+construct = "calls xtask::bootstrap::audit_with, which performs a Fs effect: Path::exists"
 cause = "effect"
 functions = 1
 
@@ -8178,6 +8183,12 @@ reason = "mir"
 detail = "mir::Rvalue::Discriminant: a discriminant read as a value"
 
 [[residue]]
+kappa = "7ace7704dcbb9d32081d8f73e620e0ae539d27435a02deb520b265d0f871e37f"
+function = "xtask::audit::sanctioned"
+reason = "mir"
+detail = "mir::Ty: std::str::CharIndices<'_>"
+
+[[residue]]
 kappa = "b5b3922f063322b431b2194a1cea7a96c29e38e4acbce22fe2325c21290267a9"
 function = "xtask::audit::uncommented"
 reason = "mir"
@@ -9532,7 +9543,7 @@ function = "xtask::audit::audit_deferral"
 effect = "Fs effect: Path::exists"
 
 [[effect]]
-kappa = "41ba29c50565c0824627d9dd1473a3ce82f8de7e69243395e192b05122735f08"
+kappa = "6f15e1411a9ef5775a12480ee120eba325f8a64acf99e5fb27e85af4d8709c17"
 function = "xtask::audit::audit_limits"
 effect = "calls xtask::audit::shipped_sources, which performs a Fs effect: Path::exists"
 
@@ -9557,9 +9568,9 @@ function = "xtask::audit::shipped_sources"
 effect = "Fs effect: Path::exists"
 
 [[effect]]
-kappa = "abb2bbf13201f7ace159d1c1bec5c4d1d0c1473cae35ac5888898866bef5aa43"
+kappa = "dd35e9dd59e167e9c8bcb3973db142a9bae9a13310f0563e7545b1ca72397f1d"
 function = "xtask::bootstrap::audit"
-effect = "Fs effect: Path::exists"
+effect = "calls xtask::bootstrap::audit_with, which performs a Fs effect: Path::exists"
 
 [[effect]]
 kappa = "9d02e230cbfa33e48d13a76fbc1f889a2f20a586ced4bcc195c4f5efecf0d277"
@@ -9575,6 +9586,11 @@ effect = "Fs effect: std::fs::read"
 kappa = "1d403c51b030c8eae88b85b8a553d5b7f45a603b828fb30d9db11601967bfd8e"
 function = "xtask::bootstrap::audit_sdk_inventory"
 effect = "Env effect: std::env::var_os"
+
+[[effect]]
+kappa = "32381c67f98189fc10ef14606ef882a021b8636e01d5f9f7f1ca24176ef6b478"
+function = "xtask::bootstrap::audit_with"
+effect = "Fs effect: Path::exists"
 
 [[effect]]
 kappa = "04758ae9755a95b9dcd6411b21297cc0e7ffb462f65e7b357f4c17fd8e7ad571"

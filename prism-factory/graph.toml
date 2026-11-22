@@ -149,7 +149,9 @@ sets = ["sdk", "manifests", "workspace"]
 # bootstrap/acceptance-result.test.mjs and the site modules it imports, xtask's
 # standards-binding test runs bootstrap/standards-lock.test.mjs, the
 # R2 meta-check (crates/conformance/src/meta.rs)
-# reads VERIFICATION.md and ANALYSIS.md where they exist, UE-14 (engine.rs)
+# reads VERIFICATION.md and ANALYSIS.md where they exist, xtask's
+# audit_with_refuses_each_planted_defect copies the trust root (.github/,
+# .devcontainer/, the locks, the contract, the policy files), UE-14 (engine.rs)
 # derives the `cargo deny` control from deny.toml (ingest.rs `has_deny`), and UE-18
 # (ratchet.rs) compares the register and the manifest with the parent's: the
 # `@base:` entries, so a test of one tree under two parents is two identities.
@@ -159,6 +161,10 @@ inputs = [
   "app/",
   "Justfile",
   "deny.toml",
+  "AGENTS.md",
+  "template.lock",
+  "template-contract.json",
+  ".devcontainer/",
   "CONFORMANCE.md",
   "README.md",
   "VERIFICATION.md",

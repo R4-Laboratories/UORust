@@ -504,6 +504,16 @@ pub fn audit_dependency_updates(root: &Path) -> Result<(), Fail> {
 
 /// Validate immutable SDK selection and the independent workflow trust root.
 pub fn audit(root: &Path) -> Result<(), Fail> {
+    audit_with(root, audit_sdk_inventory)
+}
+
+/// [`audit`] with its SDK inventory check given: the check needs the SDK, so a
+/// test runs every other refusal with its own (`compare_sdk_inventory` has
+/// tests of its own).
+fn audit_with(
+    root: &Path,
+    sdk_inventory: fn(&serde_json::Value) -> Result<(), Fail>,
+) -> Result<(), Fail> {
     audit_dependency_updates(root)?;
     if root.join(".github/actions/prismpm").exists() {
         return Err(
@@ -520,7 +530,7 @@ pub fn audit(root: &Path) -> Result<(), Fail> {
     let image = sdk_image(lock_text)
         .filter(|value| immutable_image(value))
         .ok_or("prismpm.lock does not select an immutable lowercase SDK manifest digest")?;
-    audit_sdk_inventory(&lock)?;
+    sdk_inventory(&lock)?;
     let template_lock_bytes = std::fs::read(root.join("template.lock"))
         .map_err(|error| format!("template.lock is required: {error}"))?;
     let template_lock: serde_json::Value = serde_json::from_slice(&template_lock_bytes)?;
@@ -677,7 +687,7 @@ pub fn audit(root: &Path) -> Result<(), Fail> {
 #[cfg(test)]
 mod tests {
     use super::{
-        action_reference_is_pinned, content_matches, dependency_updates_are_confined,
+        action_reference_is_pinned, audit_with, content_matches, dependency_updates_are_confined,
         docker_credentials_are_confined, floats, immutable_image, native_coverage_is_complete,
         pipeline_lifecycle_is_complete, policy_boundary_is_canonical, sha256,
         update_preserves_project_content, workflow_history_is_complete, PROJECT_CONTENT_PATHS,
@@ -1160,5 +1170,276 @@ docker buildx version
             "needs: [resolve-sdk, promote, deploy, verify-deployment, conformance]",
             "needs: [resolve-sdk, promote, deploy, verify-deployment]"
         )));
+    }
+
+    /// A scratch copy of the files `audit` reads, removed when dropped.
+    struct Scratch(std::path::PathBuf);
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).expect("scratch dir");
+        for entry in std::fs::read_dir(from).expect("readable dir") {
+            let path = entry.expect("entry").path();
+            let target = to.join(path.file_name().expect("a name"));
+            if path.is_dir() {
+                copy_tree(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).expect("copied");
+            }
+        }
+    }
+
+    /// This repository's `.github/`, `.devcontainer/`, locks, contract and
+    /// policy files, copied to a scratch root.
+    fn scratch() -> Scratch {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("bootstrap-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let real = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the repository root");
+        for dir in [".github", ".devcontainer"] {
+            copy_tree(&real.join(dir), &root.join(dir));
+        }
+        for file in UNIVERSAL_POLICY_PATHS.iter().filter(|p| !p.contains('/')) {
+            std::fs::copy(real.join(file), root.join(file)).expect("policy file");
+        }
+        Scratch(root)
+    }
+
+    fn json(root: &std::path::Path, file: &str) -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(root.join(file)).expect("readable")).expect("JSON")
+    }
+
+    fn write_json(root: &std::path::Path, file: &str, value: &serde_json::Value) {
+        std::fs::write(root.join(file), serde_json::to_vec(value).expect("JSON")).expect("written");
+    }
+
+    /// Record every policy file's digest, the contract's and the tree's in
+    /// `template.lock`, as a reviewed template update would.
+    fn relock(root: &std::path::Path) {
+        let mut lock = json(root, "template.lock");
+        lock["contract_digest"] =
+            sha256(&std::fs::read(root.join("template-contract.json")).expect("contract")).into();
+        for row in lock["policy_files"].as_array_mut().expect("rows") {
+            let path = row["path"].as_str().expect("a path").to_owned();
+            row["sha256"] = sha256(&std::fs::read(root.join(path)).expect("policy file")).into();
+        }
+        let tree = serde_json::to_vec(&lock["policy_files"]).expect("JSON");
+        lock["policy_tree_sha256"] = sha256(&tree).into();
+        write_json(root, "template.lock", &lock);
+    }
+
+    fn edit(root: &std::path::Path, file: &str, from: &str, to: &str) {
+        let text = std::fs::read_to_string(root.join(file)).expect("readable");
+        assert!(text.contains(from), "{file} lacks {from:?}");
+        std::fs::write(root.join(file), text.replacen(from, to, 1)).expect("written");
+    }
+
+    fn no_inventory(_: &serde_json::Value) -> Result<(), super::Fail> {
+        Ok(())
+    }
+
+    /// A planted defect: what it is, how it is planted, and the words of the
+    /// refusal it must meet.
+    type Plant = (&'static str, fn(&std::path::Path), &'static str);
+
+    /// Every refusal of `audit`, planted once in a scratch copy of this
+    /// repository's trust root and met by its words. The SDK inventory check
+    /// is replaced, because it needs the SDK; `compare_sdk_inventory` has its
+    /// own tests above.
+    #[test]
+    fn audit_with_refuses_each_planted_defect() {
+        let control = scratch();
+        audit_with(&control.0, no_inventory).expect("the copied trust root passes");
+        let plants: [Plant; 19] = [
+            (
+                "copied wrapper",
+                |r| std::fs::create_dir_all(r.join(".github/actions/prismpm")).expect("dir"),
+                "must consume the shared PrismPM action",
+            ),
+            (
+                "no SDK lock",
+                |r| std::fs::remove_file(r.join("prismpm.lock")).expect("removed"),
+                "prismpm.lock is required",
+            ),
+            (
+                "SDK lock not canonical",
+                |r| edit(r, "prismpm.lock", "{", "{ "),
+                "prismpm.lock is not canonical JSON",
+            ),
+            (
+                "mutable SDK image",
+                |r| {
+                    let mut l = json(r, "prismpm.lock");
+                    l["sdk_image"] = "ghcr.io/x/sdk:latest".into();
+                    write_json(r, "prismpm.lock", &l)
+                },
+                "does not select an immutable lowercase SDK manifest digest",
+            ),
+            (
+                "no template lock",
+                |r| std::fs::remove_file(r.join("template.lock")).expect("removed"),
+                "template.lock is required",
+            ),
+            (
+                "template lock not canonical",
+                |r| edit(r, "template.lock", "{", "{ "),
+                "template.lock is not canonical JSON",
+            ),
+            (
+                "mutable template revision",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["template_revision"] = "main".into();
+                    write_json(r, "template.lock", &l)
+                },
+                "template.lock identity is stale or mutable",
+            ),
+            (
+                "contract not canonical",
+                |r| edit(r, "template-contract.json", "{", "{ "),
+                "template-contract.json is not canonical JSON",
+            ),
+            (
+                "contract version",
+                |r| {
+                    let mut c = json(r, "template-contract.json");
+                    c["version"] = "2.0.0".into();
+                    write_json(r, "template-contract.json", &c)
+                },
+                "schema or version is unsupported",
+            ),
+            (
+                "stale contract digest",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["contract_digest"] = format!("sha256:{}", "0".repeat(64)).into();
+                    write_json(r, "template.lock", &l)
+                },
+                "template.lock contract digest is stale",
+            ),
+            (
+                "policy drift",
+                |r| std::fs::write(r.join("AGENTS.md"), "changed\n").expect("written"),
+                "universal policy drift: AGENTS.md",
+            ),
+            (
+                "open policy row",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["policy_files"][0]["extra"] = 1.into();
+                    write_json(r, "template.lock", &l)
+                },
+                "policy_files row is not closed",
+            ),
+            (
+                "unclosed policy files",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["policy_files"].as_array_mut().expect("rows").pop();
+                    write_json(r, "template.lock", &l)
+                },
+                "does not close the universal policy paths",
+            ),
+            (
+                "stale tree digest",
+                |r| {
+                    let mut l = json(r, "template.lock");
+                    l["policy_tree_sha256"] = format!("sha256:{}", "0".repeat(64)).into();
+                    write_json(r, "template.lock", &l)
+                },
+                "template.lock policy tree digest is stale",
+            ),
+            (
+                "devcontainer builds",
+                |r| {
+                    let mut d = json(r, ".devcontainer/devcontainer.json");
+                    d["build"] = serde_json::json!({});
+                    write_json(r, ".devcontainer/devcontainer.json", &d);
+                    relock(r)
+                },
+                "the devcontainer is not a direct use of the locked SDK image",
+            ),
+            (
+                "target trigger",
+                |r| {
+                    let p = r.join(".github/workflows/bootstrap.yml");
+                    let s = std::fs::read_to_string(&p).expect("readable");
+                    std::fs::write(&p, format!("{s}# pull_request_target\n")).expect("written");
+                    relock(r)
+                },
+                "bootstrap.yml is not a read-only pull-request trust root",
+            ),
+            (
+                "shallow checkout",
+                |r| {
+                    std::fs::write(
+                        r.join(".github/workflows/zz.yml"),
+                        format!(
+                            "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@{}\n",
+                            "a".repeat(40)
+                        ),
+                    )
+                    .expect("written")
+                },
+                "omits complete history",
+            ),
+            (
+                "floating runner",
+                |r| {
+                    std::fs::write(
+                        r.join(".github/workflows/zz.yml"),
+                        "jobs:\n  a:\n    runs-on: ubuntu-latest\n",
+                    )
+                    .expect("written")
+                },
+                "contains a floating workflow input",
+            ),
+            (
+                "unpinned shared action",
+                |r| {
+                    let p = r.join(".github/workflows/prismpm.yml");
+                    let s = std::fs::read_to_string(&p).expect("readable");
+                    std::fs::write(&p, s.replace("# prismpm-action-input", "# input"))
+                        .expect("written")
+                },
+                "does not use a full-commit-pinned shared PrismPM action",
+            ),
+        ];
+        for (what, plant, want) in plants {
+            let root = scratch();
+            plant(&root.0);
+            let error = audit_with(&root.0, no_inventory)
+                .expect_err(what)
+                .to_string();
+            assert!(error.contains(want), "{what}: want `{want}`, got `{error}`");
+        }
+    }
+
+    /// The template-update workflow keeps project-owned inputs: a loop over
+    /// other paths is refused.
+    #[test]
+    fn audit_with_refuses_a_project_overwrite() {
+        let root = scratch();
+        edit(
+            &root.0,
+            ".github/workflows/template-update.yml",
+            "for path in ",
+            "for item in ",
+        );
+        let error = audit_with(&root.0, no_inventory)
+            .expect_err("overwrite")
+            .to_string();
+        assert!(
+            error.contains("template updates overwrite project-owned inputs"),
+            "{error}"
+        );
     }
 }

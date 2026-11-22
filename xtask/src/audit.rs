@@ -342,8 +342,9 @@ impl Iterator for Scan<'_> {
     }
 }
 
-/// The only error types a shipped crate may name, plus the declaration check at
-/// a declared boundary, which is not the operation failing.
+/// The only error types a shipped crate may name. Three names once listed
+/// here (`NotAProduct`, `ObservedBound`, `KappaError`) named nothing in the
+/// workspace and are gone.
 ///
 /// `UorustError` is the engine's: it reports only that no projection exists
 /// (the workspace cannot be read, the output directory is not the engine's, the
@@ -360,13 +361,36 @@ impl Iterator for Scan<'_> {
 /// residue is recorded, typed, in `frontier.toml` (`UE-16`), and each cause
 /// is a form or type the lift does not yet read, never a bound of the
 /// engine's own choosing.
-const SANCTIONED: [&str; 5] = [
-    "NotAProduct",
-    "ObservedBound",
-    "KappaError",
-    "UorustError",
-    "Residue",
-];
+const SANCTIONED: [&str; 2] = ["UorustError", "Residue"];
+
+/// Whether the `Result<..>` that `tail` starts with is over a sanctioned
+/// error: its last top-level generic argument, by its last path segment, is
+/// one of [`SANCTIONED`] exactly. `Result<(), ResidueX>` or
+/// `Result<UorustError, String>` is not. A `Result` the line does not close
+/// is not sanctioned.
+fn sanctioned(tail: &str) -> bool {
+    let Some(args) = tail.strip_prefix("Result<") else {
+        return false;
+    };
+    let (mut depth, mut last, mut previous) = (0usize, 0usize, ' ');
+    for (i, c) in args.char_indices() {
+        let arrow = c == '>' && previous == '-';
+        previous = c;
+        match c {
+            _ if arrow => {}
+            '<' | '(' | '[' => depth += 1,
+            '>' | ')' | ']' if depth > 0 => depth -= 1,
+            '>' => {
+                let error = args[last..i].trim();
+                let name = error.rsplit("::").next().unwrap_or(error);
+                return SANCTIONED.contains(&name);
+            }
+            ',' if depth == 0 => last = i + 1,
+            _ => {}
+        }
+    }
+    false
+}
 
 /// R5: no arbitrary limitation. Every bound is a property of the caller's
 /// chosen instantiation, never of the code.
@@ -376,7 +400,6 @@ const SANCTIONED: [&str; 5] = [
 /// negative testing is only honest if there is nothing to test negatively.
 pub fn audit_limits(root: &Path) -> Result<(), Fail> {
     let sources = shipped_sources(root)?;
-    let sanctioned = SANCTIONED;
 
     let mut violations = Vec::new();
     for src in &sources {
@@ -384,8 +407,7 @@ pub fn audit_limits(root: &Path) -> Result<(), Fail> {
             let Some(pos) = line.find("Result<") else {
                 continue;
             };
-            let tail = &line[pos..];
-            if sanctioned.iter().any(|s| tail.contains(s)) {
+            if sanctioned(&line[pos..]) {
                 continue;
             }
             violations.push(format!("{}:{line_no}:{}", src.rel, line.trim()));
@@ -617,5 +639,44 @@ mod tests {
                 "{plant:?}: test code must stay exempt: {error}"
             );
         }
+    }
+
+    /// GATE-08: only the last generic argument of `Result<..>`, by its last
+    /// path segment, is compared, and exactly. Each refused case here passed
+    /// the old substring check.
+    #[test]
+    fn a_non_sanctioned_error_type_is_refused() {
+        for refused in [
+            "pub fn f() -> Result<UorustError, String> { g() }\n",
+            "pub fn f() -> Result<(), ResidueX> { g() }\n",
+            "pub fn f() -> Result<(), UorustErrors> { g() }\n",
+        ] {
+            let root = shipped_crate(refused);
+            assert!(audit_limits(&root).is_err(), "{refused:?} must be refused");
+        }
+        for passed in [
+            "pub fn f() -> Result<u8, Residue> { g() }\n",
+            "pub fn f() -> Result<(), crate::Residue> { g() }\n",
+            "pub fn f() -> Result<Vec<Result<u8, String>>, UorustError> { g() }\n",
+            "pub fn f() -> Result<Box<dyn Fn() -> u8>, UorustError> { g() }\n",
+        ] {
+            let root = shipped_crate(passed);
+            assert!(audit_limits(&root).is_ok(), "{passed:?} must pass");
+        }
+    }
+
+    /// R4: a deferral marker in a crate is refused, and the same marker named
+    /// inside a code span is a mention, not a use.
+    #[test]
+    fn a_deferral_marker_is_refused() {
+        let marker = concat!("TO", "DO");
+        let root = shipped_crate(&format!("// {marker}: finish this\npub fn f() {{}}\n"));
+        let error = audit_deferral(&root).expect_err("a marker").to_string();
+        assert!(error.contains("R4: nothing is deferred"), "{error}");
+        assert!(error.contains("crates/shipped/src/lib.rs:1"), "{error}");
+        let mention = shipped_crate(&format!(
+            "// the gate refuses `{marker}`\npub fn f() {{}}\n"
+        ));
+        assert!(audit_deferral(&mention).is_ok());
     }
 }
