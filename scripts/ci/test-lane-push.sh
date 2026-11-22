@@ -22,7 +22,13 @@ case "$1 $2" in
   "pr view")
     [ -s "$GH_STATE" ] || { echo "no pull requests found" >&2; exit 1; }
     case "$*" in *url*) echo "https://example.invalid/pull/1" ;; *) cat "$GH_STATE" ;; esac ;;
-  "pr create") echo OPEN >"$GH_STATE"; echo "https://example.invalid/pull/1" ;;
+  "pr create")
+    # As the real CLI does, --fill reads the local ref named by --head.
+    case " $* " in *" --fill "*)
+      head=$(sed -n 's/.*--head \([^ ]*\).*/\1/p' <<<"$*")
+      git rev-parse -q --verify "refs/heads/$head" >/dev/null || { echo "unknown revision $head" >&2; exit 1; } ;;
+    esac
+    echo OPEN >"$GH_STATE"; echo "https://example.invalid/pull/1" ;;
   *) echo "unexpected gh $*" >&2; exit 64 ;;
 esac
 SH
@@ -62,6 +68,7 @@ push >/dev/null 2>&1 || fail "1: lane-push exited non-zero"
 [ "$(remote refs/heads/lane/3)" = "$(git rev-parse HEAD)" ] || fail "1: lane/3 is not HEAD"
 [ "$(remote refs/heads/main)" = "$main0" ] || fail "1: main was written"
 grep -q -- "pr create --draft --base main --head lane/3" "$GH_LOG" || fail "1: no draft PR opened"
+grep -q -- "--title lane-1" "$GH_LOG" || fail "1: the PR title is not HEAD's subject"
 passed=$((passed + 1))
 
 # 2. A later push fast-forwards lane/3, does not rebase, opens no second PR.

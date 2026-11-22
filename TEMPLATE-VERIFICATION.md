@@ -560,5 +560,6 @@ Each plant made with `~/vm-plant-c5.sh`, the suite run, the file restored:
 | (i) branch existence read from the stale local ref | 10: the restart did not start from main |
 | (j) the deletion skip after `push-base.sh` | 11: the hook refused a deletion |
 | (k) a failed base ignored (`\|\| true`) | 12: the hook passed a push whose base it could not compute |
+| (l) `gh pr create --fill`, which reads a local `lane/<n>` the worktree lacks (Codex review) | 1: lane-push exited non-zero |
 
 With every plant restored, all 13 scenarios pass.
