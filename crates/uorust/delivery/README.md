@@ -62,3 +62,18 @@ on the 256-edge rejection chain and failed the bounded-work test. The two
 work bound and the union of all closed subsets on 6,561 small input graphs.
 Body lowering, recursive program termination and SDK proof search have separate
 obligations.
+
+### Nominal results of literal module dependencies (UE-135)
+
+A source-bound compiler body in a literal path module can supply a result
+whose type is declared alongside the body. UORust reads a nonempty enum of
+unconditional, unit variants with implicit discriminants in declaration order.
+Its qualified Rust path, target crate and module source digest identify the
+model type. The existing enum kernels construct and inspect its values.
+
+The regression uses two modules which both return `State` and declare the
+same variants in opposite orders. The original projector stopped at
+`mir::Ty: left::State`. The SDK checks the registered wrappers and compares
+their two results for each Boolean input with Rust execution. Substituting
+a different result is the negative control. Conditional variants, data
+variants and explicit discriminants remain outside this import.

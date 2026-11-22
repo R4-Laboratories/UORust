@@ -9839,6 +9839,9 @@ pub(super) fn native_type(text: &str, types: &Types) -> Lift<Ty> {
         if let Some(reading) = types.generic.get(t) {
             return Ok(reading.clone());
         }
+        if let Some(name) = types.path_enum_types.get(t) {
+            return Ok(Ty::Named(name.clone()));
+        }
         if let Some(reading) = types.native_views.get(&types.resolve(t)) {
             return Ok(reading.clone());
         }

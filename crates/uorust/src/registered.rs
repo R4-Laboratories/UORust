@@ -380,6 +380,7 @@ mod tests {
             deps,
             lints: BTreeMap::new(),
             path_functions: BTreeMap::new(),
+            path_enums: BTreeMap::new(),
             files: vec![file],
         }
     }

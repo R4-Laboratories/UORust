@@ -861,3 +861,9 @@ id = "UE-134"
 level = "build"
 suite = "engine"
 statement = "The finite native-provider domain retains its greatest dependency-closed set, preferring the earliest viable body. Invalidation visits each provider incidence at most twice, including recursive components. SDK body verification remains separate."
+
+[[id]]
+id = "UE-135"
+level = "build"
+suite = "engine"
+statement = "Native dependencies from literal path modules can carry their source-bound fieldless enums across the compiler ABI. Qualified module identity and declaration order determine the reading."

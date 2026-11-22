@@ -5455,6 +5455,56 @@ fn mir_lift(
                     .or_insert_with(crate::mir::memory::memory_fields);
             }
             let krate = ctx.ws.packages[at.0].targets[at.1].name.replace('-', "_");
+            let package = &ctx.ws.packages[at.0];
+            // A source-bound free body in this target witnesses the exact
+            // module file. A different target, dependency or bare suffix cannot
+            // install a same-named enum in its place.
+            let modules: BTreeSet<_> = package
+                .path_functions
+                .iter()
+                .filter(|((target, path), _)| {
+                    *target == at.1
+                        && dumps
+                            .free_body_hashes
+                            .contains_key(&(krate.clone(), path.clone()))
+                })
+                .filter_map(|((_, path), digest)| Some((path.rsplit_once("::")?.0, digest)))
+                .collect();
+            let unique_target = ctx
+                .ws
+                .packages
+                .iter()
+                .flat_map(|p| &p.targets)
+                .filter(|t| t.name.replace('-', "_") == krate)
+                .count()
+                == 1;
+            for ((target, path), schema) in &package.path_enums {
+                let digest = &schema.source_sha256;
+                let Some((module, _)) = path.rsplit_once("::") else {
+                    continue;
+                };
+                let head = module.split("::").next().unwrap_or_default();
+                if !unique_target
+                    || *target != at.1
+                    || !modules.contains(&(module, digest))
+                    || matches!(head, "std" | "core" | "alloc")
+                    || package
+                        .deps
+                        .iter()
+                        .any(|d| d.rename.as_ref().unwrap_or(&d.name).replace('-', "_") == head)
+                    || scope.resolved_alias(path).is_some()
+                {
+                    continue;
+                }
+                let name = format!(
+                    "PathEnum{}",
+                    sha(format!("{krate}\0{path}\0{digest}").as_bytes())
+                );
+                if !reserved.contains(&name) {
+                    scope.enums.insert(name.clone(), schema.variants.clone());
+                    scope.path_enum_types.insert(path.clone(), name);
+                }
+            }
             let mut requested: Vec<_> = dumps
                 .crates
                 .get(&krate)

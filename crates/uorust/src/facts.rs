@@ -85,7 +85,15 @@ pub(crate) struct Package {
     /// Closed free functions in literal path modules, keyed by target and Rust module path.
     /// They are compiler dependencies outside the source register.
     pub(crate) path_functions: BTreeMap<(usize, String), String>,
+    /// Unit enums declared by the same literal modules, with their source file digest.
+    pub(crate) path_enums: BTreeMap<(usize, String), PathEnum>,
     pub(crate) files: Vec<SourceFile>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct PathEnum {
+    pub(crate) source_sha256: String,
+    pub(crate) variants: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

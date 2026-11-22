@@ -478,6 +478,8 @@ pub(crate) struct Types {
     /// Native-only views of complete source structs. Unread fields remain
     /// abstract values; this supplies no operation on their contents.
     pub(crate) native_views: BTreeMap<String, Ty>,
+    /// Exact rustc-qualified external module paths. Bare suffixes cannot select these enums.
+    pub(crate) path_enum_types: BTreeMap<String, String>,
     /// The method each type's impl of a trait of the crate gives: (the
     /// trait, as a dictionary entry names it; the type, by LexLean name;
     /// the method) -> the key the impl's method lifts under.

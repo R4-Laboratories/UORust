@@ -155,6 +155,7 @@ model does not sanction.
 | `UE-132` | `build` | A source refusal naming a registry dependency can enter native projection under the same compiler identity, field-view and SDK verdict rules as any other body, preserving the foreign refusal when its semantics are unavailable |
 | `UE-133` | `build` | The MIR reader preserves qualified nullary constructors whose compiler-written type arguments contain compound Rust types and sends them through the existing aggregate model |
 | `UE-134` | `build` | The finite native-provider domain retains its greatest dependency-closed set, preferring the earliest viable body. Invalidation visits each provider incidence at most twice, including recursive components. SDK body verification remains separate. |
+| `UE-135` | `build` | Native dependencies from literal path modules can carry their source-bound fieldless enums across the compiler ABI. Qualified module identity and declaration order determine the reading. |
 
 ## factory
 

@@ -12492,6 +12492,78 @@ pub fn field(prior: Option<u8>, _replacement: Option<u8>) -> isize {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+fn check_module_observations(
+    dir: &Path,
+    files: &BTreeMap<String, Vec<u8>>,
+    decisions: &uorust::mir::verdict::Verdicts,
+    paths: &[&str],
+    arity: usize,
+    oracle_output: &str,
+    mutation: (&str, &str),
+) {
+    let rows = frontier_rows(files, "lifted");
+    let mut observations = String::new();
+    for (i, line) in oracle_output.lines().enumerate() {
+        let columns: Vec<_> = line.split_whitespace().collect();
+        for (j, path) in paths.iter().enumerate() {
+            let name = rows
+                .iter()
+                .find(|r| r["function"].as_str() == Some(path))
+                .unwrap()["definition"]
+                .as_str()
+                .unwrap()
+                .strip_prefix("Behavior::")
+                .unwrap();
+            let axioms = decisions
+                .rows
+                .values()
+                .find(|r| r.function == *path)
+                .and_then(|r| r.axioms.get(name))
+                .cloned()
+                .unwrap_or_default()
+                .join(", ");
+            observations.push_str(&format!("theorem{{name:moduleObservation{i}{j},parameters:[],statement:(({name} {}) = {}),proof:decide{{}},axioms:[{axioms}]}}\n",columns[..arity].join(" "),columns[j+arity]));
+        }
+    }
+    let out = dir.join("projection");
+    uorust::write(&out, files).unwrap();
+    let file = out.join("src/Behavior.lex.tex");
+    let template = text(files, "src/Behavior.lex.tex");
+    let verify = |checks: &str| {
+        std::fs::write(
+            &file,
+            template.replace(
+                "\\end{semanticmodule}",
+                &format!("{checks}\\end{{semanticmodule}}"),
+            ),
+        )
+        .unwrap();
+        std::process::Command::new("lexlean")
+            .args([
+                "verify",
+                "src/Behavior.lex.tex",
+                "--diagnostic-format",
+                "json",
+            ])
+            .current_dir(&out)
+            .output()
+            .unwrap()
+    };
+    let good = verify(&observations);
+    assert!(
+        good.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&good.stdout),
+        String::from_utf8_lossy(&good.stderr)
+    );
+    let wrong = observations.replacen(mutation.0, mutation.1, 1);
+    assert_ne!(wrong, observations);
+    let rejected = verify(&wrong);
+    assert!(
+        !rejected.status.success() && String::from_utf8_lossy(&rejected.stdout).contains("LLV7002")
+    );
+}
+
 #[test]
 fn path_module_dependencies_ue_123() {
     let dir = scratch("path-module-dependencies", &[
@@ -12563,70 +12635,14 @@ pub fn right(a: bool, b: bool) -> bool { second::run(a,b) }
         uorust::mir::Trial::Off,
     ));
     let files = uorust::project_workspace(&dir, &opts).unwrap();
-    let rows = frontier_rows(&files, "lifted");
-    let mut observations = String::new();
-    for (i, line) in String::from_utf8(oracle.stdout)
-        .unwrap()
-        .lines()
-        .enumerate()
-    {
-        let columns: Vec<_> = line.split_whitespace().collect();
-        for (j, path) in paths.iter().enumerate() {
-            let name = rows
-                .iter()
-                .find(|r| r["function"].as_str() == Some(path))
-                .unwrap()["definition"]
-                .as_str()
-                .unwrap()
-                .strip_prefix("Behavior::")
-                .unwrap();
-            let axioms = decisions
-                .rows
-                .values()
-                .find(|r| r.function == *path)
-                .and_then(|r| r.axioms.get(name))
-                .cloned()
-                .unwrap_or_default()
-                .join(", ");
-            observations.push_str(&format!("theorem{{name:moduleObservation{i}{j},parameters:[],statement:(({name} {} {}) = {}),proof:decide{{}},axioms:[{axioms}]}}\n",columns[0],columns[1],columns[j+2]));
-        }
-    }
-    let out = dir.join("projection");
-    uorust::write(&out, &files).unwrap();
-    let file = out.join("src/Behavior.lex.tex");
-    let template = text(&files, "src/Behavior.lex.tex");
-    let verify = |checks: &str| {
-        std::fs::write(
-            &file,
-            template.replace(
-                "\\end{semanticmodule}",
-                &format!("{checks}\\end{{semanticmodule}}"),
-            ),
-        )
-        .unwrap();
-        std::process::Command::new("lexlean")
-            .args([
-                "verify",
-                "src/Behavior.lex.tex",
-                "--diagnostic-format",
-                "json",
-            ])
-            .current_dir(&out)
-            .output()
-            .unwrap()
-    };
-    let good = verify(&observations);
-    assert!(
-        good.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&good.stdout),
-        String::from_utf8_lossy(&good.stderr)
-    );
-    let wrong = observations.replacen(" = false)", " = true)", 1);
-    assert_ne!(wrong, observations);
-    let rejected = verify(&wrong);
-    assert!(
-        !rejected.status.success() && String::from_utf8_lossy(&rejected.stdout).contains("LLV7002")
+    check_module_observations(
+        &dir,
+        &files,
+        &decisions,
+        &paths,
+        2,
+        &String::from_utf8(oracle.stdout).unwrap(),
+        (" = false)", " = true)"),
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -13089,5 +13105,70 @@ impl Holder {
     assert!(frontier_rows(&accepted, "foreign")
         .iter()
         .any(|r| r["function"].as_str() == Some(&row("foreign"))));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn module_enum_providers_retain_nominal_results_ue_135() {
+    let dir = scratch("module-enum-providers", &[
+        ("Cargo.toml", "[package]\nname=\"module_enums\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[workspace]\n"),
+        ("src/lib.rs", "#[path=\"../external/left.rs\"] mod left;\n#[path=\"../external/right.rs\"] mod right;\npub fn first(flag:bool)->u8 {match left::select(flag){left::State::Accept=>7,left::State::Reject=>4}}\npub fn second(flag:bool)->u8 {match right::select(flag){right::State::Reject=>2,right::State::Accept=>9}}"),
+        ("external/left.rs", "#[derive(Clone)] pub enum State{Accept,Reject} pub fn select(v:bool)->State{if v{State::Accept}else{State::Reject}}"),
+        ("external/right.rs", "pub enum State{Reject,Accept} pub fn select(v:bool)->State{if v{State::Reject}else{State::Accept}}"),
+        ("src/bin/oracle.rs",r#"fn main(){for flag in [false,true] {println!("{flag} {} {}",module_enums::first(flag),module_enums::second(flag));}}"#),
+    ]);
+    let oracle = std::process::Command::new("cargo")
+        .args(["run", "--offline", "--quiet", "--bin", "oracle"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        oracle.status.success(),
+        "{}",
+        String::from_utf8_lossy(&oracle.stderr)
+    );
+    let dumps = dumped(&dir, "module-enums");
+    let mut opts = options("module_enums");
+    opts.mir = Some(mir_options(
+        dumps.clone(),
+        Default::default(),
+        uorust::mir::Trial::All,
+    ));
+    let files = uorust::project_workspace(&dir, &opts).unwrap();
+    for path in ["module_enums::first", "module_enums::second"] {
+        assert!(
+            frontier_rows(&files, "lifted")
+                .iter()
+                .any(|r| r["function"].as_str() == Some(path)),
+            "{path}: {:?}",
+            residue_detail(&files, path)
+        );
+    }
+    let proof = uorust::mir::prove_bounded(
+        &dir,
+        &options("module_enums"),
+        &dumps,
+        &dir.join("verdicts.toml"),
+        &dir.join("trial"),
+        8,
+    )
+    .unwrap();
+    assert_eq!((proof.proved, proof.refused), (2, 0));
+    let decisions = verdicts(&dir.join("verdicts.toml"));
+    opts.mir = Some(mir_options(
+        dumps,
+        decisions.clone(),
+        uorust::mir::Trial::Off,
+    ));
+    let files = uorust::project_workspace(&dir, &opts).unwrap();
+    check_module_observations(
+        &dir,
+        &files,
+        &decisions,
+        &["module_enums::first", "module_enums::second"],
+        1,
+        &String::from_utf8(oracle.stdout).unwrap(),
+        (" = 4)", " = 7)"),
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }

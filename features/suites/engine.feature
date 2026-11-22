@@ -944,3 +944,10 @@ Feature: engine
     When the native projector solves its provider domain
     Then the first viable provider survives in the greatest closed set
     And an unavailable dependency propagates without repeatedly scanning unaffected edges
+
+  @UE-135 @build
+  Scenario: External module bodies return their own nominal decisions
+    Given two literal path modules with distinct enums of the same Rust name
+    When registered callers inspect the results of those modules
+    Then each compiler body can import its own declaration and its variant order
+    But a conditional variant or an explicit discriminant requires separate evidence
