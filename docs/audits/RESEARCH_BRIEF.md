@@ -172,9 +172,19 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
   `a_braceless_test_item_does_not_hide_the_next_item`.
 - **GAP-GATE-05** MINOR, M. CM-01..03 claimed only by test names, not
   registered (meta.rs:130-135 names this a defect). PARTIAL (R1).
+  **RESOLVED** (Sprint 4, C10a): CM-01..CM-03 are rows of `model/ids.toml`
+  (suite `model`, `features/suites/model.feature`, listed in `CONFORMANCE.md`),
+  and `claimed_prefixes_are_registered` (`crates/conformance/tests/bdd.rs:371`)
+  refuses a test-name prefix (`_xx_NN`) that no register row uses.
 - **GAP-GATE-06** MAJOR, M. Documented R2 check (no test asserts an open claim)
   does not exist; ledger open claims never scanned; substring ID match
   (meta.rs:5-6, 169-202; lib.rs:13-18). CONFIRMED (R1).
+  **RESOLVED** (Sprint 4, C10a): open IDs are the register's and the ledger's
+  (`open_ids`, `meta.rs:238`); IDs and words match as tokens (`tokens`,
+  `mentions`, `assertive`, `meta.rs:212-236`); and no statement of an open
+  claim nor name of a test that discharges one may assert it (`open_in_claims`,
+  `meta.rs:276`). Tests: `open_ledger_claims_are_scanned`,
+  `ids_and_words_match_as_tokens`, `every_honesty_refusal_is_reported`.
 - **GAP-GATE-07** MINOR, M. Bootstrap predicate holes: permissions prefix match,
   job-level permissions unchecked, `- if:` skips, 6-space step split, open
   devcontainer predicate (bootstrap.rs:160-189, 527-561). Mitigated by K-5.
@@ -184,6 +194,13 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 - **GAP-GATE-09** MINOR, M. `check_ids` never checks ID format; scenario
   suite/statement/uniqueness unchecked; ledger duplicate IDs and feature paths
   unresolved (`crates/model/src/lib.rs:76-113`, registry.rs:52-63). PARTIAL (R2).
+  **PARTLY RESOLVED** (Sprint 4, C10a): a register ID is `XX-NN`
+  (`id_is_well_formed`, `crates/model/src/lib.rs:168`, checked at `:99`; the
+  scaffold uses the same rule); a ledger ID is claimed once (`registry.rs:78`);
+  each ID is tagged in exactly one scenario, in its row's suite
+  (`scenario_placement`, `meta.rs:337`); a ledger `feature` resolves to a file
+  (`ledger_features`, `meta.rs:360`). Still open: a scenario's statement is
+  not required to equal its row's (UE-15..UE-19's differ today).
 - **GAP-GATE-10** MINOR, S. Missing base manifest makes the certify ratchet pass
   (`certify.rs:2498-2502`, `certify/profile.rs:287-292`). CONFIRMED (R2).
   **RESOLVED** (Sprint 2, C8): `certify ratchet` refuses an absent `--manifest`
@@ -204,6 +221,11 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
   refusals (lib.rs:93-153), check-model stale CONFORMANCE (xtask main.rs:90-97),
   `audit_deferral` (audit.rs:189-291), bootstrap `audit()` /
   `audit_policy_files` (bootstrap.rs:209-656). AGENTS.md:15 R5. PARTIAL (R1).
+  **PARTLY RESOLVED** (Sprint 4, C10a): every refusal of the meta-gate
+  (`every_honesty_refusal_is_reported`, `meta.rs`) and all 12
+  `ModelError::Inconsistent` refusals (`every_inconsistency_is_refused`,
+  `crates/model/src/lib.rs`) are planted and asserted by their text. Still
+  open, for C10b: check-model, `audit_deferral` and bootstrap `audit()`.
 - **GAP-TEST-02** MAJOR, L. Translator AST paths unpinned: list combinators
   (lift.rs:6376-6952), Option/Result combinators (:5423-5643), text methods
   (:3945-4516), integer arms (:4520-4972), `cast_value` (:2819-2864),
@@ -358,7 +380,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-GATE-02 | GATE | MAJOR | M | yes | PARTLY RESOLVED |
 | GAP-GATE-03 | GATE | MAJOR | S | yes | RESOLVED |
 | GAP-GATE-04 | GATE | MAJOR | S | yes | RESOLVED |
-| GAP-GATE-06 | GATE | MAJOR | M | no | CONFIRMED |
+| GAP-GATE-06 | GATE | MAJOR | M | no | RESOLVED |
 | GAP-GOV-02 | GOV | MAJOR | M | no | RESOLVED |
 | GAP-GOV-03 | GOV | MAJOR | M | yes | CONFIRMED |
 | GAP-GOV-04 | GOV | MAJOR | M | no | CONFIRMED |
@@ -374,17 +396,17 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
 | GAP-SEC-04 | SEC | MAJOR | M | yes | CONFIRMED |
 | GAP-SEC-06 | SEC | MAJOR | S | no | CONFIRMED |
 | GAP-SEC-12 | SEC | MAJOR | S | yes | CONFIRMED |
-| GAP-TEST-01 | TEST | MAJOR | L | no | PARTIAL |
+| GAP-TEST-01 | TEST | MAJOR | L | no | PARTLY RESOLVED |
 | GAP-TEST-02 | TEST | MAJOR | L | no | PARTIAL |
 | GAP-TEST-03 | TEST | MAJOR | L | no | PARTIAL |
 | GAP-TEST-04 | TEST | MAJOR | M | no | PARTIAL |
 | GAP-TEST-06 | TEST | MAJOR | L | no | PARTLY RESOLVED |
 | GAP-DEPS-01 | DEPS | MINOR | S | no | CONFIRMED |
 | GAP-DOCS-03 | DOCS | MINOR | S | no | PARTIAL |
-| GAP-GATE-05 | GATE | MINOR | M | no | PARTIAL |
+| GAP-GATE-05 | GATE | MINOR | M | no | RESOLVED |
 | GAP-GATE-07 | GATE | MINOR | M | no | CONFIRMED |
 | GAP-GATE-08 | GATE | MINOR | S | no | CONFIRMED |
-| GAP-GATE-09 | GATE | MINOR | M | no | PARTIAL |
+| GAP-GATE-09 | GATE | MINOR | M | no | PARTLY RESOLVED |
 | GAP-GATE-10 | GATE | MINOR | S | no | RESOLVED |
 | GAP-GATE-11 | GATE | MINOR | S | no | RESOLVED |
 | GAP-GATE-12 | GATE | MAJOR | M | no | PARTLY RESOLVED |

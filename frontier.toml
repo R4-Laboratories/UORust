@@ -5,14 +5,14 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1519 functions of product code are lifted; 890
-# are residue, 95 foreign and 186 effect rows.
+# Honesty report: 348 of 1529 functions of product code are lifted; 897
+# are residue, 95 foreign and 189 effect rows.
 # Residue by cause:
 #   arithmetic: 1
 #   call: 1
-#   collision: 1
+#   collision: 2
 #   form: 22
-#   mir::AggregateKind::Closure: 68
+#   mir::AggregateKind::Closure: 70
 #     1 ast::<impl at crates/uorust/src/ast.rs:1235:1: 1235:14>::scan::{closure#0}: type outside the lift: std::vec::IntoIter<&ast::RustExpr>
 #     1 ast::<impl at crates/uorust/src/ast.rs:352:1: 352:10>::localized::{closure#0}: type outside the lift: std::slice::Iter<'_, ast::GenericArgument>
 #     1 ast::arm_paths::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/ast.rs:1183:53: 1183:56}>
@@ -57,6 +57,7 @@
 #     1 lift::wrap_ctor::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 lift::wrapped_method::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 lift::write_macro::{closure#0}: mir::ProjectionElem::Downcast: a variant's field read outside a match on it
+#     1 meta::tokens::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphanumeric
 #     1 mir::float::format_of::{closure#0}: type outside the lift: std::str::Lines<'_>
 #     1 mir::int::cast::{closure#0}: mir::Operand::Constant: the constant item core::num::<impl u128>::MAX
 #     1 mir::layout::<impl at crates/uorust/src/mir/layout.rs:104:1: 104:16>::of::{closure#0}: mir::TerminatorKind::Call: std::option::Option::map
@@ -81,6 +82,7 @@
 #     1 project::enum_equality::{closure#0}: mir::AggregateKind::Closure: project::enum_equality::{closure#0}::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 proof::binds::{closure#0}: type outside the lift: serde_json::Value
 #     1 registry::crate_component::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphabetic
+#     1 wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions
 #   mir::Operand::Constant: 35
 #     1 a string LexLean source cannot write
 #     1 certify::<impl certify::profile::Profile>::ratchet_from::promoted[0]
@@ -135,7 +137,7 @@
 #     1 <std::collections::BTreeSet as std::convert::From>::from
 #     1 <std::collections::BTreeSet as std::iter::Extend>::extend
 #     1 <std::collections::btree_set::IntoIter as std::iter::Iterator>::collect
-#     2 <std::collections::btree_set::Iter as std::iter::Iterator>::any
+#     1 <std::collections::btree_set::Iter as std::iter::Iterator>::any
 #     4 <std::option::Option as std::cmp::PartialEq>::eq
 #     1 <std::slice::Iter as std::iter::Iterator>::position
 #     1 <std::vec::IntoIter as std::iter::Iterator>::collect
@@ -181,6 +183,7 @@
 #     2 std::option::Option::unwrap_or_default
 #     1 std::result::Result::map
 #     1 std::str::<impl str>::replace
+#     1 std::str::<impl str>::to_lowercase
 #     1 std::string::String::len
 #     3 std::string::String::with_capacity
 #     1 std::vec::Vec::insert
@@ -214,7 +217,7 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 348
+#   mir::Ty: 351
 #     1 A0
 #     1 K
 #     2 audit::Scan<'_>
@@ -247,6 +250,7 @@
 #     1 proc_macro2::Ident
 #     7 project::Notes
 #     3 project::Options
+#     3 repo_model::Model
 #     2 serde_json::Value
 #     1 sha2::digest::typenum::UTerm
 #     1 std::collections::BTreeMap<std::string::String, &ast::RustExpr>
@@ -269,7 +273,7 @@
 #     1 std::collections::btree_map::Values<'_, std::string::String, std::string::String>
 #     1 std::fmt::Formatter<'_>
 #     1 std::iter::Chain<std::slice::Iter<'_, mir::core::CoreStruct>, std::slice::Iter<'_, mir::core::CoreStruct>>
-#     1 std::iter::Copied<std::slice::Iter<'_, &str>>
+#     2 std::iter::Copied<std::slice::Iter<'_, &str>>
 #     1 std::iter::Enumerate<std::slice::Iter<'_, (std::string::String, std::string::String)>>
 #     1 std::iter::Enumerate<std::slice::Iter<'_, project::Component>>
 #     2 std::iter::Enumerate<std::slice::Iter<'_, std::vec::Vec<char>>>
@@ -314,7 +318,6 @@
 #     4 std::slice::Iter<'_, lift::Ty>
 #     2 std::slice::Iter<'_, names::Cfg>
 #     1 std::slice::Iter<'_, names::Ty>
-#     1 std::slice::Iter<'_, wf::Node>
 #     5 std::str::CharIndices<'_>
 #     16 std::str::Chars<'_>
 #     14 std::str::Lines<'_>
@@ -355,9 +358,9 @@
 #     1 uorust_certified::types_accessor::Str
 #     1 uorust_certified::unicode_property::Str
 #     1 uorust_certified::uninhabited::Str
-#   mir::Verdict: 3
+#   mir::Verdict: 4
 #     2 LLV7002: Lean rejected `Uorust.Behavior` (error): omega could not prove the goal:
-#     1 a translation the verifier has not decided yet
+#     2 a translation the verifier has not decided yet
 #   signature: 3
 #   statements: 3
 #   type: 133
@@ -485,11 +488,11 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1519
+functions = 1529
 lifted = 348
-residue = 890
+residue = 897
 foreign = 95
-effect = 186
+effect = 189
 
 [[construct]]
 construct = "type outside the lift: Fun.cx: UorustMirLowerCx.consts: IrBody.blocks: IrBlock.statements: IrStatement::Assign.0: IrPlace.projection: IrProjection::Other.0: spec::MirProjectionElem"
@@ -514,7 +517,7 @@ functions = 54
 [[construct]]
 construct = "Fs effect: std::fs::read_to_string"
 cause = "effect"
-functions = 33
+functions = 35
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: std::boxed::Box::new_uninit"
@@ -552,6 +555,11 @@ cause = "effect"
 functions = 11
 
 [[construct]]
+construct = "Fs effect: Path::is_file"
+cause = "effect"
+functions = 11
+
+[[construct]]
 construct = "Fs effect: std::fs::create_dir_all"
 cause = "effect"
 functions = 11
@@ -563,11 +571,6 @@ functions = 11
 
 [[construct]]
 construct = "Fs effect: Path::exists"
-cause = "effect"
-functions = 10
-
-[[construct]]
-construct = "Fs effect: Path::is_file"
 cause = "effect"
 functions = 10
 
@@ -847,6 +850,11 @@ cause = "mir::Ty"
 functions = 3
 
 [[construct]]
+construct = "mir::Ty: repo_model::Model"
+cause = "mir::Ty"
+functions = 3
+
+[[construct]]
 construct = "mir::Ty: std::collections::BTreeMap<std::string::String, std::vec::Vec<(std::string::String, lift::Ty)>>"
 cause = "mir::Ty"
 functions = 3
@@ -997,11 +1005,6 @@ cause = "mir::TerminatorKind::Call"
 functions = 2
 
 [[construct]]
-construct = "mir::TerminatorKind::Call: <std::collections::btree_set::Iter as std::iter::Iterator>::any"
-cause = "mir::TerminatorKind::Call"
-functions = 2
-
-[[construct]]
 construct = "mir::TerminatorKind::Call: <std::vec::Vec as std::ops::DerefMut>::deref_mut"
 cause = "mir::TerminatorKind::Call"
 functions = 2
@@ -1097,6 +1100,11 @@ cause = "mir::Ty"
 functions = 2
 
 [[construct]]
+construct = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
+cause = "mir::Ty"
+functions = 2
+
+[[construct]]
 construct = "mir::Ty: std::iter::Enumerate<std::slice::Iter<'_, std::vec::Vec<char>>>"
 cause = "mir::Ty"
 functions = 2
@@ -1127,6 +1135,11 @@ cause = "mir::Verdict"
 functions = 2
 
 [[construct]]
+construct = "mir::Verdict: a translation the verifier has not decided yet"
+cause = "mir::Verdict"
+functions = 2
+
+[[construct]]
 construct = "signature outside the lift: takes &mut self of Instances: the lift reads self and &self as the value, and threads no other receiver"
 cause = "signature"
 functions = 2
@@ -1149,6 +1162,11 @@ functions = 1
 [[construct]]
 construct = "calls parse_file, which is not lifted"
 cause = "call"
+functions = 1
+
+[[construct]]
+construct = "another function of the crate is also named uorustMentions"
+cause = "collision"
 functions = 1
 
 [[construct]]
@@ -1747,6 +1765,11 @@ cause = "mir::AggregateKind::Closure"
 functions = 1
 
 [[construct]]
+construct = "mir::AggregateKind::Closure: meta::tokens::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphanumeric"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
 construct = "mir::AggregateKind::Closure: mir::float::format_of::{closure#0}: type outside the lift: std::str::Lines<'_>"
 cause = "mir::AggregateKind::Closure"
 functions = 1
@@ -1863,6 +1886,11 @@ functions = 1
 
 [[construct]]
 construct = "mir::AggregateKind::Closure: registry::crate_component::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphabetic"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
+construct = "mir::AggregateKind::Closure: wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions"
 cause = "mir::AggregateKind::Closure"
 functions = 1
 
@@ -2047,6 +2075,11 @@ cause = "mir::TerminatorKind::Call"
 functions = 1
 
 [[construct]]
+construct = "mir::TerminatorKind::Call: <std::collections::btree_set::Iter as std::iter::Iterator>::any"
+cause = "mir::TerminatorKind::Call"
+functions = 1
+
+[[construct]]
 construct = "mir::TerminatorKind::Call: <std::slice::Iter as std::iter::Iterator>::position"
 cause = "mir::TerminatorKind::Call"
 functions = 1
@@ -2178,6 +2211,11 @@ functions = 1
 
 [[construct]]
 construct = "mir::TerminatorKind::Call: std::str::<impl str>::replace"
+cause = "mir::TerminatorKind::Call"
+functions = 1
+
+[[construct]]
+construct = "mir::TerminatorKind::Call: std::str::<impl str>::to_lowercase"
 cause = "mir::TerminatorKind::Call"
 functions = 1
 
@@ -2467,11 +2505,6 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
-cause = "mir::Ty"
-functions = 1
-
-[[construct]]
 construct = "mir::Ty: std::iter::Enumerate<std::slice::Iter<'_, (std::string::String, std::string::String)>>"
 cause = "mir::Ty"
 functions = 1
@@ -2618,11 +2651,6 @@ functions = 1
 
 [[construct]]
 construct = "mir::Ty: std::slice::Iter<'_, names::Ty>"
-cause = "mir::Ty"
-functions = 1
-
-[[construct]]
-construct = "mir::Ty: std::slice::Iter<'_, wf::Node>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2802,11 +2830,6 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Verdict: a translation the verifier has not decided yet"
-cause = "mir::Verdict"
-functions = 1
-
-[[construct]]
 construct = "signature outside the lift: takes &mut self of CapabilityScan: the lift reads self and &self as the value, and threads no other receiver"
 cause = "signature"
 functions = 1
@@ -2825,6 +2848,42 @@ functions = 1
 construct = "type outside the lift: UorustMirLowerCx.consts: IrBody.blocks: IrBlock.statements: IrStatement::Assign.0: IrPlace.projection: IrProjection::Other.0: spec::MirProjectionElem"
 cause = "type"
 functions = 1
+
+[[residue]]
+kappa = "60a9e4a8f02a5dfac4e7980bf06a77c1e445f74e945ac61ad1564f51c946e8eb"
+function = "repo_conformance::meta::assertive"
+reason = "mir"
+detail = "mir::Ty: std::iter::Copied<std::slice::Iter<'_, &str>>"
+
+[[residue]]
+kappa = "b00eb408771d94ee2e9937875d2099d613b73fe9809f8b5c5e93c82fbf36a76a"
+function = "repo_conformance::meta::mentions"
+reason = "mir"
+detail = "mir::TerminatorKind::Call: std::str::<impl str>::to_lowercase"
+
+[[residue]]
+kappa = "19973d795ebfc009d269a87b8e4979efb00ff64dd35203f23240402f22da48d2"
+function = "repo_conformance::meta::open_ids"
+reason = "mir"
+detail = "mir::Ty: repo_model::Model"
+
+[[residue]]
+kappa = "624171429b056470656123b97ec2d8e0deb5fc4dc8a307d8231dff925bc74d9c"
+function = "repo_conformance::meta::open_in_claims"
+reason = "mir"
+detail = "mir::Ty: repo_model::Model"
+
+[[residue]]
+kappa = "2ae5ec9de9d25925a58a6ed97595e3d77f9d7f274fd3878a0293a59a5b4ce782"
+function = "repo_conformance::meta::scenario_placement"
+reason = "mir"
+detail = "mir::Ty: repo_model::Model"
+
+[[residue]]
+kappa = "dcfd3333c9f779cfc8c675a90a847c04fbc5c32fbcb89da6ce78a98c65e291b8"
+function = "repo_conformance::meta::tokens"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: meta::tokens::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_ascii_alphanumeric"
 
 [[residue]]
 kappa = "39abc52cdbe9a4d9638eebf95c9194920f53c3a0e69efc8d7bd02a10e987a44d"
@@ -8031,14 +8090,14 @@ detail = "mir::Ty: dyn for<'a> std::ops::Fn(&'a str) -> std::option::Option<std:
 [[residue]]
 kappa = "29888b797d045591f8f9907adbf76a408c76eae1df9ab6ba14e511930728ca83"
 function = "uorust::wf::mentions"
-reason = "mir"
-detail = "mir::Ty: std::slice::Iter<'_, wf::Node>"
+reason = "collision"
+detail = "another function of the crate is also named uorustMentions"
 
 [[residue]]
 kappa = "784e85c78414194796d50778f05e2bb4fb8096a98018807da1d500d031c6296f"
 function = "uorust::wf::mentions_any"
 reason = "mir"
-detail = "mir::TerminatorKind::Call: <std::collections::btree_set::Iter as std::iter::Iterator>::any"
+detail = "mir::AggregateKind::Closure: wf::mentions_any::{closure#0}: mir::TerminatorKind::Call: wf::mentions"
 
 [[residue]]
 kappa = "ad63b6c9e88f61283b6289a82a589966a0130e51bf2340f2c2b8ec9cab7e2323"
@@ -8155,10 +8214,16 @@ reason = "mir"
 detail = "mir::AggregateKind::Closure: proof::binds::{closure#0}: type outside the lift: serde_json::Value"
 
 [[residue]]
-kappa = "01d8e4f31fd96bd31df861c2e2e8db7c38a133d5d836e261458235a6bca1b377"
+kappa = "235fbf54261e97de8a8518c32de15e77c522ed4e36a2490225247d1eccd3b19c"
 function = "xtask::scaffold::Capability::parse"
 reason = "mir"
 detail = "mir::Ty: dyn std::error::Error"
+
+[[residue]]
+kappa = "555d440d164f287a06826e1909b3cb8497463dc459dd3cc131455a98580f3928"
+function = "xtask::scaffold::id_is_well_formed"
+reason = "mir"
+detail = "mir::Verdict: a translation the verifier has not decided yet"
 
 [[residue]]
 kappa = "0761a008dd9aa083f6a933802b3cba2d1cbd08640b1e8e119af99498380843d5"
@@ -8642,8 +8707,23 @@ function = "xtask::proof::workspace_paths"
 detail = "takes or returns Value, a type of the serde_json crate with no LexLean model"
 
 [[effect]]
-kappa = "9c2e0882473678ababf13f031ef931d2c75f792fe0be7282ab4bba78b271fa65"
+kappa = "ec7c81eaaa35e6f80a0f21189187cda5447828eb4001f7d6e5715afa5295d48e"
+function = "repo_conformance::meta::authorities_in_docs"
+effect = "Fs effect: std::fs::read_to_string"
+
+[[effect]]
+kappa = "7b64feec110610a2ffa3ef6e1d4e51933bb8514fccc8ab20be9000fcc325b3ba"
 function = "repo_conformance::meta::check_honesty"
+effect = "Fs effect: std::fs::read_to_string"
+
+[[effect]]
+kappa = "97ec6b47d01422c4de06152f6ddf9271985f86a0fba98eedf25948f267ab7364"
+function = "repo_conformance::meta::ledger_features"
+effect = "Fs effect: Path::is_file"
+
+[[effect]]
+kappa = "571f5e07cfa57dd0ff2ca274a26c68b47c4d134b6370a207109c2090ebb9c4cc"
+function = "repo_conformance::meta::open_in_docs"
 effect = "Fs effect: std::fs::read_to_string"
 
 [[effect]]
@@ -9597,7 +9677,7 @@ function = "repo_model::Model::check_authorities"
 definition = "Behavior::repoModelModelCheckAuthorities"
 
 [[lifted]]
-kappa = "d37ec42be224bca4168343264b85c21c8660f90c8bb97f780ee1c44bc847e7af"
+kappa = "5ffa56f3874d12a3fe2aa34d980b1eba99337284756c120e456b4308049f4990"
 function = "repo_model::Model::check_ids"
 definition = "Behavior::repoModelModelCheckIds"
 
@@ -9607,12 +9687,17 @@ function = "repo_model::ModelError::fmt"
 definition = "Behavior::modelErrorFmt"
 
 [[lifted]]
+kappa = "e6ec5b45c22f3de91fa9a52218227f9502c696b9ef2a7e66b2f2f73f55b424a5"
+function = "repo_model::id_is_well_formed"
+definition = "Behavior::repoModelIdIsWellFormed"
+
+[[lifted]]
 kappa = "b6024fa2fdeeaaec0d5a81b45b498c410127f8771d76e6e257f453494bfdd8d6"
 function = "repo_model::registry::Ids::get"
 definition = "Behavior::idsGet"
 
 [[lifted]]
-kappa = "d260f019dcf7e44d78ca9541fedd2b033d7fa448dc8a62e3ea426891d23bda5b"
+kappa = "9b1b6b213f70c5d6007f1c69b47ae7d630f67dbf8a1283e9219bbc2d553f9b63"
 function = "repo_model::registry::Ledger::check"
 definition = "Behavior::ledgerCheck"
 
@@ -11287,11 +11372,6 @@ kappa = "8c7cbbe7dd415ab59419adbf4d2e52a4d8bffd0fa5df54960e958cc8d0aad8d8"
 function = "xtask::scaffold::Capability::test_name"
 definition = "Behavior::xtaskCapabilityTestName"
 divergence = "to_lowercase lowers every letter the Unicode case table maps; the lift lowers the ASCII letters only, since no Unicode case table is bound in LexLean or the SDK, so the two differ on text holding a non-ASCII letter that has a lowercase form"
-
-[[lifted]]
-kappa = "7984e8055d9d535423a5230f7a717636cb06521807fef8c1d43f1be280f781f4"
-function = "xtask::scaffold::id_is_well_formed"
-definition = "Behavior::idIsWellFormed"
 
 [[lifted]]
 kappa = "d10d4766daa531c71faf902d093a4e0422b081630bcd3c97dd11318f57c3665b"

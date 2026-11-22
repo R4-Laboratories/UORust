@@ -348,3 +348,47 @@ fn the_meta_gate_is_falsifiable_cm_02() {
     let full = workspace_test_names(&root);
     assert!(check_honesty(&root, &full).expect("runs").is_clean());
 }
+
+/// The prefix a test name claims: its tail `_xx_NN`, two lowercase letters
+/// and two digits, which the meta-gate reads back as the ID `XX-NN`.
+fn claimed_prefix(name: &str) -> Option<String> {
+    let tail = name.rsplit("::").next()?;
+    let mut parts = tail.rsplitn(3, '_');
+    let (digits, letters) = (parts.next()?, parts.next()?);
+    parts.next()?;
+    let shaped = digits.len() == 2
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && letters.len() == 2
+        && letters.bytes().all(|b| b.is_ascii_lowercase());
+    shaped.then(|| letters.to_string())
+}
+
+/// GATE-05: every prefix a test name claims is a registered prefix. The
+/// meta-gate's third direction checks only prefixes the register uses, so a
+/// claimed prefix with no row at all (CM, before it was registered) was
+/// invisible to it.
+#[test]
+fn claimed_prefixes_are_registered() {
+    let root = root();
+    let model = Model::load(&root.join("model")).expect("model loads");
+    let registered: BTreeSet<String> = model
+        .ids
+        .id
+        .iter()
+        .filter_map(|r| r.id.split('-').next())
+        .map(str::to_lowercase)
+        .collect();
+    let claimed: BTreeSet<String> = workspace_test_names(&root)
+        .iter()
+        .filter_map(|name| claimed_prefix(name))
+        .collect();
+    let unregistered: Vec<&String> = claimed.difference(&registered).collect();
+    assert!(
+        unregistered.is_empty(),
+        "test names claim prefixes no register row uses: {unregistered:?}"
+    );
+    assert_eq!(claimed_prefix("m::x_cm_02"), Some("cm".to_string()));
+    assert_eq!(claimed_prefix("m::by_thirty_two"), None);
+    // `_by_32` has the shape, so R-b2 keeps new test names off it.
+    assert_eq!(claimed_prefix("m::shift_by_32"), Some("by".to_string()));
+}

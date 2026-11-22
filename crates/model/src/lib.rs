@@ -96,6 +96,12 @@ impl Model {
             }
             seen.push(&row.id);
 
+            if !id_is_well_formed(&row.id) {
+                return Err(bad(format!(
+                    "{}: an ID is two uppercase letters, a hyphen and two digits, such as CX-01",
+                    row.id
+                )));
+            }
             if row.statement.trim().is_empty() {
                 return Err(bad(format!(
                     "{}: an untagged claim does not ship (R2)",
@@ -153,6 +159,20 @@ impl Model {
         }
         Ok(())
     }
+}
+
+/// Whether `id` is a register ID: two uppercase letters, a hyphen and two
+/// digits, such as `CX-01`. The meta-gate reads an ID back from a test name
+/// by exactly this shape (`_cx_01`), so a register ID of any other shape
+/// could never be discharged by name.
+pub fn id_is_well_formed(id: &str) -> bool {
+    let Some((prefix, number)) = id.split_once('-') else {
+        return false;
+    };
+    prefix.len() == 2
+        && number.len() == 2
+        && prefix.bytes().all(|b| b.is_ascii_uppercase())
+        && number.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn read<T: serde::de::DeserializeOwned>(dir: &Path, name: &str) -> Result<T, ModelError> {
@@ -229,5 +249,163 @@ mod tests {
                 );
             }
         }
+    }
+
+    const IDS: &str = "spec = \"t/1\"\n[[id]]\nid = \"XX-01\"\nlevel = \"build\"\nsuite = \"x\"\nstatement = \"s\"\n";
+    const LEDGER: &str = "spec = \"t/1\"\nclaim = []\n";
+    const AUTHORITIES: &str = "spec = \"t/1\"\nauthority = []\n";
+    const AUTHORITY: &str = "spec = \"t/1\"\n[[authority]]\nid = \"AU-01\"\nname = \"n\"\ncitation = \"c\"\nchecksum = \"none\"\nchecksum_reason = \"r\"\nstatement = \"s\"\n";
+
+    fn model(ids: &str, ledger: &str, authorities: &str) -> Model {
+        Model {
+            ids: toml::from_str(ids).expect("ids parse"),
+            ledger: toml::from_str(ledger).expect("ledger parses"),
+            authorities: toml::from_str(authorities).expect("authorities parse"),
+        }
+    }
+
+    fn claim(fields: &str) -> String {
+        format!("spec = \"t/1\"\n[[claim]]\nid = \"C-1\"\nstatement = \"s\"\n{fields}")
+    }
+
+    /// Every `ModelError::Inconsistent` refusal, planted once, is reported in
+    /// its words: ten through `check()`, and `check_authorities`' two ledger
+    /// refusals directly, because `Ledger::check` refuses an authority-less
+    /// some-true claim first.
+    #[test]
+    fn every_inconsistency_is_refused() {
+        assert!(
+            model(IDS, LEDGER, AUTHORITIES).check().is_ok(),
+            "the control is clean"
+        );
+        let twice = format!("{IDS}{}", IDS.trim_start_matches("spec = \"t/1\"\n"));
+        let rows: Vec<(String, String, String, &str)> = vec![
+            (
+                IDS.into(),
+                claim("level = \"some-true\"\n"),
+                AUTHORITIES.into(),
+                "must name the authority it is reproduced from",
+            ),
+            (
+                IDS.into(),
+                claim("level = \"build\"\n"),
+                AUTHORITIES.into(),
+                "must name the Gherkin scenario",
+            ),
+            (
+                IDS.into(),
+                claim("level = \"build\"\nfeature = \"x.feature\"\nauthority = \"AU-01\"\n"),
+                AUTHORITY.into(),
+                "a build claim is evidence",
+            ),
+            (
+                IDS.into(),
+                claim("level = \"open\"\nauthority = \"AU-01\"\n"),
+                AUTHORITY.into(),
+                "an open claim is a measurement",
+            ),
+            (
+                twice,
+                LEDGER.into(),
+                AUTHORITIES.into(),
+                "XX-01: registered twice",
+            ),
+            (
+                IDS.replace("statement = \"s\"", "statement = \" \""),
+                LEDGER.into(),
+                AUTHORITIES.into(),
+                "an untagged claim does not ship",
+            ),
+            (
+                IDS.replace("suite = \"x\"", "suite = \"\""),
+                LEDGER.into(),
+                AUTHORITIES.into(),
+                "names the Gherkin suite",
+            ),
+            (
+                IDS.into(),
+                LEDGER.into(),
+                AUTHORITY.replace("citation = \"c\"", "citation = \"\""),
+                "an authority with no citation",
+            ),
+            (
+                IDS.into(),
+                LEDGER.into(),
+                AUTHORITY.replace("checksum_reason = \"r\"", "checksum_reason = \"\""),
+                "no checksum and no reason",
+            ),
+            (
+                IDS.into(),
+                LEDGER.into(),
+                format!("{AUTHORITY}realized_by = [\"XX-09\"]\n"),
+                "realized_by names unknown ID XX-09",
+            ),
+            (
+                IDS.into(),
+                claim("level = \"some-true\"\nauthority = \"AU-09\"\n"),
+                AUTHORITY.into(),
+                "cites AU-09, which has no row",
+            ),
+        ];
+        for (ids, ledger, authorities, want) in rows {
+            let error = model(&ids, &ledger, &authorities)
+                .check()
+                .expect_err(want)
+                .to_string();
+            assert!(error.contains(want), "want `{want}`, got `{error}`");
+        }
+        let unnamed = model(IDS, &claim("level = \"some-true\"\n"), AUTHORITY);
+        let error = unnamed
+            .check_authorities()
+            .expect_err("unnamed")
+            .to_string();
+        assert!(
+            error.contains("a some-true claim must name an authority"),
+            "{error}"
+        );
+        let unknown = model(
+            IDS,
+            &claim("level = \"some-true\"\nauthority = \"AU-09\"\n"),
+            AUTHORITY,
+        );
+        let error = unknown
+            .check_authorities()
+            .expect_err("unknown")
+            .to_string();
+        assert!(error.contains("cites AU-09"), "{error}");
+    }
+
+    /// GATE-09: a register ID is two uppercase letters, a hyphen and two digits.
+    #[test]
+    fn a_malformed_id_is_refused() {
+        for bad in ["ue-01", "UE-1", "UEX-01", "UE01", "UE-010", "U1-01"] {
+            assert!(!id_is_well_formed(bad), "{bad}");
+            let ids = IDS.replace("XX-01", bad);
+            let error = model(&ids, LEDGER, AUTHORITIES)
+                .check()
+                .expect_err(bad)
+                .to_string();
+            assert!(
+                error.contains("two uppercase letters, a hyphen and two digits"),
+                "{bad}: {error}"
+            );
+        }
+        assert!(id_is_well_formed("CX-01"));
+    }
+
+    /// GATE-09: a ledger ID is claimed once.
+    #[test]
+    fn a_duplicate_ledger_id_is_refused() {
+        let one = claim("level = \"open\"\n");
+        let twice = format!("{one}[[claim]]\nid = \"C-1\"\nstatement = \"t\"\nlevel = \"open\"\n");
+        assert!(model(IDS, &one, AUTHORITIES).check().is_ok());
+        let error = model(IDS, &twice, AUTHORITIES)
+            .check()
+            .expect_err("twice")
+            .to_string();
+        assert!(
+            error.contains("C-1: claimed twice in the ledger"),
+            "{error}"
+        );
     }
 }
