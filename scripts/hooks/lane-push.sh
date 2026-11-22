@@ -41,6 +41,10 @@ if ! git push origin "HEAD:refs/heads/$branch"; then
 fi
 state=$(gh pr view "$branch" --json state -q .state 2>/dev/null || true)
 if [ "$state" != OPEN ]; then
-  gh pr create --draft --base main --head "$branch" --fill
+  # Title and body from HEAD's own history: `--fill` reads the local ref
+  # lane/<n>, which a worktree on another branch name does not have.
+  gh pr create --draft --base main --head "$branch" \
+    --title "$(git log -1 --format=%s HEAD)" \
+    --body "$(git log --format='- %s' origin/main..HEAD)"
 fi
 gh pr view "$branch" --json url -q .url

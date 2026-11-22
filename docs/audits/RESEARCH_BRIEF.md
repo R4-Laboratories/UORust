@@ -80,7 +80,7 @@ refactor admitted only 6 of 31 candidates (PR #43, merged as `28926f95`).
   GOVERNANCE.md. CONFIRMED (R1). **RESOLVED** (Sprint 3, C5): `lane-push.sh:38`
   pushes `lane/<n>`, never `main`, with no force; only a first push (the remote
   has no branch, `:32`) rebases onto `origin/main`, so CI's regeneration
-  commits on the branch are never dropped; `:44` opens a draft pull request,
+  commits on the branch are never dropped; `:46` opens a draft pull request,
   which the owner reviews and merges (LANES.md:19-51). The pre-push hook gates
   `lane/*` as it gates `main` (`scripts/hooks/push-base.sh:24`,
   `pre-push:24`). `scripts/ci/test-lane-push.sh` (13 scenarios against a
