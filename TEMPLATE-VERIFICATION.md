@@ -617,6 +617,7 @@ test run, the file restored:
 | (i) check-model never compares the file | `a_stale_conformance_is_refused` |
 | (j) the `pull_request_target` check dropped | `audit_with_refuses_each_planted_defect` |
 | (k) a missing `template.lock` accepted | `audit_with_refuses_each_planted_defect` |
+| (l) the test-item scanner forgets a string continued onto the next line | `a_continued_string_does_not_end_the_test_module` |
 
 ## Translator pins in lift.rs (TEST-02)
 
