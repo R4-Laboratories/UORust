@@ -5,7 +5,7 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1514 functions of product code are lifted; 888
+# Honesty report: 348 of 1515 functions of product code are lifted; 889
 # are residue, 95 foreign and 183 effect rows.
 # Residue by cause:
 #   arithmetic: 1
@@ -213,10 +213,10 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 347
+#   mir::Ty: 348
 #     1 A0
 #     1 K
-#     1 audit::Scan<'_>
+#     2 audit::Scan<'_>
 #     1 bridge::BridgeOutcome<(std::string::String, std::string::String, std::vec::Vec<(std::string::String, std::string::String)>, usize)>
 #     2 bridge::BridgeOutcome<std::vec::Vec<std::string::String>>
 #     60 core::fmt::rt::Argument<'_>
@@ -484,9 +484,9 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1514
+functions = 1515
 lifted = 348
-residue = 888
+residue = 889
 foreign = 95
 effect = 183
 
@@ -1038,6 +1038,11 @@ functions = 2
 [[construct]]
 construct = "mir::TerminatorKind::Call: uorust::lift::take_first, whose translation is not admitted"
 cause = "mir::TerminatorKind::Call"
+functions = 2
+
+[[construct]]
+construct = "mir::Ty: audit::Scan<'_>"
+cause = "mir::Ty"
 functions = 2
 
 [[construct]]
@@ -2292,11 +2297,6 @@ functions = 1
 
 [[construct]]
 construct = "mir::Ty: K"
-cause = "mir::Ty"
-functions = 1
-
-[[construct]]
-construct = "mir::Ty: audit::Scan<'_>"
 cause = "mir::Ty"
 functions = 1
 
@@ -8079,7 +8079,7 @@ reason = "mir"
 detail = "mir::Verdict: a translation the verifier has not decided yet"
 
 [[residue]]
-kappa = "9c84073b8adcd1721761c7e65a52212d0265a5d673a5d66693d903aadbaf3cd7"
+kappa = "773082f7b2e831e720e24425886f984076a7162882dbe8fbbc0e7326b5941f85"
 function = "xtask::audit::effective_lines"
 reason = "mir"
 detail = "mir::Ty: std::str::Lines<'_>"
@@ -8095,6 +8095,12 @@ kappa = "62aa38b0a165fc315905b35a949d8478ae50eb7150319d6c153bf44ee73d728c"
 function = "xtask::audit::outside_code_spans"
 reason = "mir"
 detail = "mir::Rvalue::Discriminant: a discriminant read as a value"
+
+[[residue]]
+kappa = "b5b3922f063322b431b2194a1cea7a96c29e38e4acbce22fe2325c21290267a9"
+function = "xtask::audit::uncommented"
+reason = "mir"
+detail = "mir::Ty: audit::Scan<'_>"
 
 [[residue]]
 kappa = "b4e451ca423263800e95e846ce479c0bc775ca052cce108142c3672a830b5909"
