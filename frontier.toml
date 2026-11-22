@@ -5,17 +5,18 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1533 functions of product code are lifted; 900
+# Honesty report: 348 of 1534 functions of product code are lifted; 901
 # are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
 #   call: 1
 #   collision: 2
 #   form: 22
-#   mir::AggregateKind::Closure: 70
+#   mir::AggregateKind::Closure: 71
 #     1 ast::<impl at crates/uorust/src/ast.rs:1235:1: 1235:14>::scan::{closure#0}: type outside the lift: std::vec::IntoIter<&ast::RustExpr>
 #     1 ast::<impl at crates/uorust/src/ast.rs:352:1: 352:10>::localized::{closure#0}: type outside the lift: std::slice::Iter<'_, ast::GenericArgument>
 #     1 ast::arm_paths::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/ast.rs:1183:53: 1183:56}>
+#     1 audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric
 #     1 bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::encoder::{closure#0}: type outside the lift: core::fmt::rt::Argument<'_>
 #     1 bridge::<impl at crates/uorust/src/bridge.rs:150:1: 150:17>::parse::{closure#2}: type outside the lift: std::num::ParseIntError
 #     1 bridge::bound_type::{closure#0}: mir::Operand::Constant: the constant item std::string::String::as_str
@@ -488,9 +489,9 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1533
+functions = 1534
 lifted = 348
-residue = 900
+residue = 901
 foreign = 95
 effect = 190
 
@@ -1561,6 +1562,11 @@ functions = 1
 
 [[construct]]
 construct = "mir::AggregateKind::Closure: ast::arm_paths::{closure#0}: type outside the lift: std::iter::Map<std::slice::Iter<'_, ast::PathSegment>, {closure@crates/uorust/src/ast.rs:1183:53: 1183:56}>"
+cause = "mir::AggregateKind::Closure"
+functions = 1
+
+[[construct]]
+construct = "mir::AggregateKind::Closure: audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric"
 cause = "mir::AggregateKind::Closure"
 functions = 1
 
@@ -8141,25 +8147,25 @@ reason = "mir"
 detail = "mir::Operand::Constant: the constant item wf::Node::word"
 
 [[residue]]
-kappa = "4c5efe7da66631971a5826c51ac121aa4359ffbc342d25f37230ae8479f329e4"
+kappa = "9e77ac4a5be1293c2e1de9e54937a5bed2fccb25bc75b28b1b81574f69dca057"
 function = "xtask::audit::Scan<'_>::next"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "384a16769795324b255741fc5248a934e6a3e7e92590120b8192368b7e23d7eb"
+kappa = "a67ce3ad9dad1fc9ba86b1950aba307a7898a0b470bc6c1bcb7d93dd1cc0f8ee"
 function = "xtask::audit::Scan<'a>::ends_in_string"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "9c849fc7774cc3ea3d05be2c611c969b399a481d39e7edc43e1e02a7b707855a"
+kappa = "e866f78cefefbe86d73a90cf783421ab9a034e0d7d8f0f471f63563927f3d291"
 function = "xtask::audit::Scan<'a>::within"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
 
 [[residue]]
-kappa = "08d55dfe0ca508ab4b443a62b956361064e12f27977d89cacc7a17b32a2585e4"
+kappa = "3c3f7098081c44d176fce86f5f7a4c568cc653650f3b1bf2c5cb1384e4fd1c76"
 function = "xtask::audit::TestItem::read"
 reason = "mir"
 detail = "mir::Ty: audit::Scan<'_>"
@@ -8177,7 +8183,7 @@ reason = "mir"
 detail = "mir::Ty: std::str::Chars<'_>"
 
 [[residue]]
-kappa = "ab0fa4952b987629570bdef896f984ffa7fb3fa6aabbab0d7cb51d72142b9e79"
+kappa = "4d88ca5bbfc5c5d023d774173411ec2d7cf05abbe7aefabcc7d0231781f35fe9"
 function = "xtask::audit::effective_lines"
 reason = "mir"
 detail = "mir::Ty: std::str::Lines<'_>"
@@ -8195,13 +8201,19 @@ reason = "mir"
 detail = "mir::Rvalue::Discriminant: a discriminant read as a value"
 
 [[residue]]
+kappa = "c8fa5f12f378c8691ef06bd6af0a41552b299a19cffdc7db6fd2e30bacf2944b"
+function = "xtask::audit::raw_opener"
+reason = "mir"
+detail = "mir::AggregateKind::Closure: audit::raw_opener::{closure#0}: mir::TerminatorKind::Call: std::char::methods::<impl char>::is_alphanumeric"
+
+[[residue]]
 kappa = "7ace7704dcbb9d32081d8f73e620e0ae539d27435a02deb520b265d0f871e37f"
 function = "xtask::audit::sanctioned"
 reason = "mir"
 detail = "mir::Ty: std::str::CharIndices<'_>"
 
 [[residue]]
-kappa = "034f5d9db7733e5ec70cfc9954e5350e01fb11f7e18f864e5a8f4dcd4e8cb8f2"
+kappa = "06e89e019a8b60c26d7c47efd1c40628104815de4e3a8fc28393488bdfbde2c2"
 function = "xtask::audit::uncommented"
 reason = "mir"
 detail = "mir::Ty: audit::Scan<'_>"
