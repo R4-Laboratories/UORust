@@ -114,6 +114,7 @@ inputs = [
   "scripts/experience/",
   "scripts/mir/ledger.py",
   "crates/uorust/src/",
+  "crates/uorust/assets/compiler-semantics.txt",
   "crates/uorust/core/frontier.toml",
   "crates/uorust/std/frontier.toml",
   "crates/uorust/crates/",
