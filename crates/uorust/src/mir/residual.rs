@@ -144,29 +144,153 @@ pub(crate) fn closed_providers<'a>(
     native: &BTreeSet<&'a str>,
     graph: &BTreeMap<&'a str, Vec<Vec<&'a str>>>,
 ) -> BTreeMap<&'a str, usize> {
-    let mut feasible: BTreeSet<_> = graph.keys().copied().collect();
-    loop {
-        let selected: BTreeMap<_, _> = graph
-            .iter()
-            .filter_map(|(&node, providers)| {
-                let provider = providers.iter().position(|calls| {
-                    calls
-                        .iter()
-                        .all(|c| !native.contains(c) || feasible.contains(c))
-                })?;
-                Some((node, provider))
-            })
-            .collect();
-        if selected.len() == feasible.len() {
-            return selected;
+    solve_domain(native, graph, || {})
+}
+
+fn solve_domain<'a>(
+    native: &BTreeSet<&'a str>,
+    graph: &BTreeMap<&'a str, Vec<Vec<&'a str>>>,
+    mut visit_edge: impl FnMut(),
+) -> BTreeMap<&'a str, usize> {
+    // ProviderDomain.solve starts from every candidate, so a recursive component
+    // survives unless an unavailable native prerequisite reaches it. Propagate
+    // those removals using the transpose of the provider-to-prerequisite relation.
+    let nodes: BTreeMap<_, _> = graph
+        .keys()
+        .enumerate()
+        .map(|(i, &name)| (name, i))
+        .collect();
+    let mut consumers = vec![Vec::new(); nodes.len()];
+    let mut viable = Vec::with_capacity(nodes.len());
+    let mut counts = Vec::with_capacity(nodes.len());
+    let mut removed = Vec::new();
+
+    for (owner, providers) in graph.values().enumerate() {
+        let mut flags = vec![true; providers.len()];
+        for (priority, needs) in providers.iter().enumerate() {
+            for &need in needs {
+                visit_edge();
+                if native.contains(need) {
+                    if let Some(&dependency) = nodes.get(need) {
+                        consumers[dependency].push((owner, priority));
+                    } else {
+                        flags[priority] = false;
+                    }
+                }
+            }
         }
-        feasible = selected.keys().copied().collect();
+        let count = flags.iter().filter(|&&valid| valid).count();
+        if count == 0 {
+            removed.push(owner);
+        }
+        counts.push(count);
+        viable.push(flags);
     }
+
+    while let Some(dependency) = removed.pop() {
+        for &(owner, priority) in &consumers[dependency] {
+            visit_edge();
+            if std::mem::replace(&mut viable[owner][priority], false) {
+                counts[owner] -= 1;
+                if counts[owner] == 0 {
+                    removed.push(owner);
+                }
+            }
+        }
+    }
+
+    graph
+        .keys()
+        .zip(viable)
+        .filter_map(|(&name, flags)| {
+            flags
+                .iter()
+                .position(|&valid| valid)
+                .map(|priority| (name, priority))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn provider_domain_matches_every_closed_subset_ue_134() {
+        // Two modeled identities, one absent native identity, and every ordered
+        // pair of alternatives (including a missing provider and an empty body).
+        let identities = ["a", "b", "missing"];
+        let native = identities.into_iter().collect();
+        let choices: Vec<_> = (0..8)
+            .map(|mask| {
+                identities
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| mask & (1 << i) != 0)
+                    .map(|(_, &name)| name)
+                    .collect::<Vec<_>>()
+            })
+            .map(Some)
+            .chain(std::iter::once(None))
+            .collect();
+        let alternatives: Vec<Vec<Vec<_>>> = choices
+            .iter()
+            .flat_map(|first| {
+                choices.iter().map(move |second| {
+                    [first, second]
+                        .into_iter()
+                        .filter_map(|p| p.as_ref().cloned())
+                        .collect()
+                })
+            })
+            .collect();
+        for left in &alternatives {
+            for right in &alternatives {
+                let graph = BTreeMap::from([("a", left.clone()), ("b", right.clone())]);
+                let mut greatest = BTreeSet::new();
+                for mask in 0..4 {
+                    let set: BTreeSet<_> = (0..2)
+                        .filter(|i| mask & (1 << i) != 0)
+                        .map(|i| identities[i])
+                        .collect();
+                    if set.iter().all(|id| {
+                        graph[id]
+                            .iter()
+                            .any(|p| p.iter().all(|dep| set.contains(dep)))
+                    }) {
+                        greatest.extend(set);
+                    }
+                }
+                let expected: BTreeMap<_, _> = greatest
+                    .iter()
+                    .map(|&id| {
+                        let first = graph[id]
+                            .iter()
+                            .position(|p| p.iter().all(|dep| greatest.contains(dep)))
+                            .unwrap();
+                        (id, first)
+                    })
+                    .collect();
+                assert_eq!(closed_providers(&native, &graph), expected, "{graph:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn provider_domain_propagates_once_per_incidence_ue_134() {
+        let ids: Vec<_> = (0..257).map(|n| format!("node{n}")).collect();
+        let native = ids.iter().map(String::as_str).collect();
+        let graph = ids
+            .windows(2)
+            .map(|pair| (pair[0].as_str(), vec![vec![pair[1].as_str()]]))
+            .collect();
+        let mut visits = 0;
+        assert!(solve_domain(&native, &graph, || visits += 1).is_empty());
+        assert!(
+            visits <= 2 * (ids.len() - 1),
+            "{visits} dependency visits on a 256-edge chain"
+        );
+    }
 
     #[test]
     fn closure_pairs_reject_changed_capture_fields_and_owners_ue_128() {

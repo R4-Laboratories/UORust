@@ -1,0 +1,144 @@
+\begin{lexlean}{ProviderDomain}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Boolean}
+\begin{semanticmodule}
+structure{
+  name: Node,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: identity, type: Nat}, {name: providers, type: (List (List Nat))}]
+}
+
+definition{
+  name: present,
+  parameters: [wanted : Nat, known : (List Nat)],
+  result: Bool,
+  body: (prim list_fold (fun [wanted] (found : Bool) (item : Nat) => (found || (prim equal wanted item : Bool))) false known : Bool),
+  executable: true
+}
+
+definition{
+  name: available,
+  parameters: [needs : (List Nat), known : (List Nat)],
+  result: Bool,
+  body: (prim list_fold (fun [known] (valid : Bool) (need : Nat) => (valid && (present need known))) true needs : Bool),
+  executable: true
+}
+
+definition{
+  name: selectProvider,
+  parameters: [providers : (List (List Nat)), known : (List Nat), index : Nat],
+  result: (Option Nat),
+  body: (match providers
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons needs rest => (if (available needs known) then (ctor Option.some [Nat] index) else (selectProvider rest known (index + 1)))),
+  executable: true,
+  recursive_argument: providers
+}
+
+definition{
+  name: step,
+  parameters: [graph : (List Node), known : (List Nat)],
+  result: (List Nat),
+  body: (prim list_fold (fun [known] (kept : (List Nat)) (node : Node) => (match (selectProvider (project node providers) known 0)
+    | Option.none => kept
+    | Option.some index => (cons (project node identity) kept))) (nil Nat) graph : (List Nat)),
+  executable: true
+}
+
+definition{
+  name: size,
+  parameters: [known : (List Nat)],
+  result: Nat,
+  body: (prim list_fold (fun (total : Nat) (item : Nat) => (total + 1)) 0 known : Nat),
+  executable: true
+}
+
+definition{
+  name: descend,
+  parameters: [fuel : (List Node), graph : (List Node), known : (List Nat)],
+  result: (List Nat),
+  body: (match fuel
+    | List.nil => known
+    | List.cons head tail => (let next : (List Nat) := (step graph known); (if (prim equal (size known) (size next) : Bool) then next else (descend tail graph next)))),
+  executable: true,
+  recursive_argument: fuel
+}
+
+definition{
+  name: solve,
+  parameters: [graph : (List Node)],
+  result: (List Nat),
+  body: (let allNodes : (List Nat) := (prim list_fold (fun (known : (List Nat)) (node : Node) => (cons (project node identity) known)) (nil Nat) graph : (List Nat)); (descend graph graph allNodes)),
+  executable: true
+}
+
+definition{
+  name: tag,
+  parameters: [choice : (Option Nat)],
+  result: Nat,
+  body: (match choice | Option.none => 0 | Option.some index => (index + 1)),
+  executable: true
+}
+
+definition{
+  name: agrees,
+  parameters: [graph : (List Node), choices : (List Nat), known : (List Nat)],
+  result: Bool,
+  body: (match graph
+    | List.nil => match{
+      branches: [
+        {body: true, binders: [], constructor: List.nil},
+        {body: false, binders: [first, rest], constructor: List.cons}
+      ],
+      scrutinee: choices
+    }
+    | List.cons node tail => (match choices
+      | List.nil => false
+      | List.cons expected rest => ((prim equal (tag (selectProvider (project node providers) known 0)) expected : Bool) && (agrees tail rest known)))),
+  executable: true,
+  recursive_argument: graph
+}
+
+definition{
+  name: accepts,
+  parameters: [graph : (List Node), choices : (List Nat)],
+  result: Bool,
+  body: (agrees graph choices (solve graph)),
+  executable: true
+}
+
+definition{
+  name: fixture,
+  parameters: [],
+  result: (List Node),
+  body: (cons (record Node {identity := 0, providers := (cons (cons 3 (nil Nat)) (cons (cons 1 (nil Nat)) (nil (List Nat))))}) (cons (record Node {identity := 1, providers := (cons (cons 0 (nil Nat)) (nil (List Nat)))}) (cons (record Node {identity := 2, providers := (cons (cons 3 (nil Nat)) (nil (List Nat)))}) (cons (record Node {identity := 3, providers := (cons (cons 4 (nil Nat)) (nil (List Nat)))}) (nil Node))))),
+  executable: true
+}
+
+theorem{
+  name: recursiveFallbackCloses,
+  parameters: [],
+  statement: ((selectProvider (cons (cons 3 (nil Nat)) (cons (cons 1 (nil Nat)) (nil (List Nat)))) (solve (fixture)) 0) = (ctor Option.some [Nat] 1)),
+  proof: decide{},
+  axioms: []
+}
+
+theorem{
+  name: missingDependencyPropagates,
+  parameters: [],
+  statement: ((present 2 (solve (fixture))) = false),
+  proof: decide{},
+  axioms: []
+}
+
+theorem{
+  name: rejectsAnInventedProvider,
+  parameters: [],
+  statement: ((accepts (fixture) (cons 1 (cons 1 (cons 0 (cons 0 (nil Nat)))))) = false),
+  proof: decide{},
+  axioms: []
+}
+\end{semanticmodule}
+\end{lexlean}

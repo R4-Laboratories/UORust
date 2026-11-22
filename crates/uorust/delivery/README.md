@@ -32,3 +32,33 @@ the same SDK; its report and artifacts must remain intact. A cached proof bundle
 must be present. Otherwise run the actual verifier. Always retain the original
 receipt provenance and run the actual SDK project check. A successful build is
 never itself a proof. New history rows preserve their input binding explicitly.
+
+### Native provider selection (UE-134)
+
+`app/src/ProviderDomain.lex.tex` defines a node as an ordered list of compiler
+bodies. Each body requires every native identity it calls. An empty body
+dependency list is viable. A missing native identity has no provider. Starting
+with all candidate nodes and removing nodes with no viable body gives the
+greatest closed set, including self-contained recursive components. After at
+most as many strict removal rounds as there are nodes, the first viable body
+of each surviving node is determined.
+
+The projector indexes the reverse dependencies. Each provider is invalidated
+once, each lost node is propagated once, and each incidence is visited at most
+twice. With ordered maps the bound is O((V + P + E) log(2 + V + N)) key
+comparisons and O(V + P + E) auxiliary space, for V candidate nodes, N native
+identities, P providers and E call incidences. Key comparison cost depends on
+symbol length. This bound covers the provider decision after lowering.
+
+A full paired MIR trial records the relation and choices in `mir-candidates.toml`.
+Inside the pinned SDK run
+`python3 scripts/mir/check-provider-domain.py mir-candidates.toml --receipt agreement.json`.
+The checker interns identities within independent components and checks every
+component against the same executable Prism model. Changing a selected fallback
+to a primary that calls a missing native identity produced LLV7002. The restored
+fixture passed. The unindexed implementation visited dependencies 65,792 times
+on the 256-edge rejection chain and failed the bounded-work test. The two
+`provider_domain` library tests check the indexed implementation against the
+work bound and the union of all closed subsets on 6,561 small input graphs.
+Body lowering, recursive program termination and SDK proof search have separate
+obligations.

@@ -6125,6 +6125,7 @@ fn mir_lift(
     }
     // A successful local lowering can still leave a transitive call residue.
     // Compare compiler-provided dependency graphs before propagating ABIs.
+    let mut provider_listing = String::new();
     if dumps.has_alternates() {
         let native = translations.keys().map(String::as_str).collect();
         let mut graph: BTreeMap<_, Vec<Vec<_>>> = done
@@ -6165,7 +6166,33 @@ fn mir_lift(
                 .expect("known native translation")
                 .push(t.lowered.calls.iter().map(String::as_str).collect());
         }
-        let selected = crate::mir::residual::closed_providers(&native, &graph)
+        let choices = crate::mir::residual::closed_providers(&native, &graph);
+        if options.trial == crate::mir::Trial::All {
+            // Record the input relation and the proposed witness together. Only
+            // native calls participate; imported model declarations are external
+            // to this choice. The later SDK verdict has its own identity.
+            for (name, providers) in &graph {
+                let native_needs: Vec<Vec<_>> = providers
+                    .iter()
+                    .map(|provider| {
+                        provider
+                            .iter()
+                            .copied()
+                            .filter(|need| native.contains(need))
+                            .collect()
+                    })
+                    .collect();
+                provider_listing.push_str(&format!(
+                    "\n[[provider]]\nname = {}\nneeds = {}\n",
+                    toml_string(name),
+                    serde_json::to_string(&native_needs).expect("native names")
+                ));
+                if let Some(choice) = choices.get(name) {
+                    provider_listing.push_str(&format!("selected = {choice}\n"));
+                }
+            }
+        }
+        let selected = choices
             .into_iter()
             .filter(|(_, provider)| *provider == 1)
             .map(|(name, _)| name.to_owned())
@@ -6529,6 +6556,7 @@ fn mir_lift(
     let mut aux: BTreeMap<String, Decl> = BTreeMap::new();
     let mut body_decls = Vec::new();
     let mut listing = String::from("spec = \"uorust/mir-candidates/1\"\n");
+    listing.push_str(&provider_listing);
     for n in &order {
         let t = &done[n];
         let learned = options

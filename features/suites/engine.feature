@@ -937,3 +937,10 @@ Feature: engine
     When the native projector reads its rvalue
     Then it retains the owner's type arguments and the variant identity
     But a malformed path cannot acquire a constructor reading
+
+  @UE-134 @build
+  Scenario: Compiler representations are selected from the complete finite provider relation
+    Given ordered providers with shared prerequisites, missing native definitions and mutually recursive callers
+    When the native projector solves its provider domain
+    Then the first viable provider survives in the greatest closed set
+    And an unavailable dependency propagates without repeatedly scanning unaffected edges

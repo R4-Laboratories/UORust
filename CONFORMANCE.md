@@ -154,6 +154,7 @@ model does not sanction.
 | `UE-131` | `build` | Qualified standard-library calls may draw on the retained std compiler capture at its exact source and target binding, preserving prior providers and refusing foreign owners |
 | `UE-132` | `build` | A source refusal naming a registry dependency can enter native projection under the same compiler identity, field-view and SDK verdict rules as any other body, preserving the foreign refusal when its semantics are unavailable |
 | `UE-133` | `build` | The MIR reader preserves qualified nullary constructors whose compiler-written type arguments contain compound Rust types and sends them through the existing aggregate model |
+| `UE-134` | `build` | The finite native-provider domain retains its greatest dependency-closed set, preferring the earliest viable body. Invalidation visits each provider incidence at most twice, including recursive components. SDK body verification remains separate. |
 
 ## factory
 
