@@ -5,7 +5,7 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1532 functions of product code are lifted; 899
+# Honesty report: 348 of 1533 functions of product code are lifted; 900
 # are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
@@ -217,7 +217,7 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 352
+#   mir::Ty: 353
 #     1 A0
 #     1 K
 #     2 audit::Scan<'_>
@@ -319,7 +319,7 @@
 #     2 std::slice::Iter<'_, names::Cfg>
 #     1 std::slice::Iter<'_, names::Ty>
 #     6 std::str::CharIndices<'_>
-#     16 std::str::Chars<'_>
+#     17 std::str::Chars<'_>
 #     14 std::str::Lines<'_>
 #     2 std::str::MatchIndices<'_, &str>
 #     1 std::str::RSplit<'_, &str>
@@ -488,9 +488,9 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1532
+functions = 1533
 lifted = 348
-residue = 899
+residue = 900
 foreign = 95
 effect = 190
 
@@ -532,7 +532,7 @@ functions = 17
 [[construct]]
 construct = "mir::Ty: std::str::Chars<'_>"
 cause = "mir::Ty"
-functions = 16
+functions = 17
 
 [[construct]]
 construct = "mir::Ty: std::path::Path"
@@ -8141,7 +8141,7 @@ reason = "mir"
 detail = "mir::Operand::Constant: the constant item wf::Node::word"
 
 [[residue]]
-kappa = "a3d8a0bc29dfaf8a30f16edfb8738b8f0a1aee7098e21fd359a21b9fff70e980"
+kappa = "4c5efe7da66631971a5826c51ac121aa4359ffbc342d25f37230ae8479f329e4"
 function = "xtask::audit::Scan<'_>::next"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"
@@ -8169,6 +8169,12 @@ kappa = "41446ba2a55750fec6fb1679d32967cd3c557acc2f935c1c7d254a61bbaee227"
 function = "xtask::audit::TestItem::step"
 reason = "mir"
 detail = "mir::Verdict: a translation the verifier has not decided yet"
+
+[[residue]]
+kappa = "202dc501f184617101ed5dbda1ab387ebcc0a1d04a49c6b21b0450c82389bb1d"
+function = "xtask::audit::char_literal"
+reason = "mir"
+detail = "mir::Ty: std::str::Chars<'_>"
 
 [[residue]]
 kappa = "ab0fa4952b987629570bdef896f984ffa7fb3fa6aabbab0d7cb51d72142b9e79"

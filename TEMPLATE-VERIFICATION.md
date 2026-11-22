@@ -618,6 +618,7 @@ test run, the file restored:
 | (j) the `pull_request_target` check dropped | `audit_with_refuses_each_planted_defect` |
 | (k) a missing `template.lock` accepted | `audit_with_refuses_each_planted_defect` |
 | (l) the test-item scanner forgets a string continued onto the next line | `a_continued_string_does_not_end_the_test_module` |
+| (m) only `'{'` and `'}'` read as character literals, so `'"'` opens a string (Codex review) | `a_quote_character_opens_no_string` |
 
 ## Translator pins in lift.rs (TEST-02)
 
