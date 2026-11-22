@@ -619,3 +619,4 @@ test run, the file restored:
 | (k) a missing `template.lock` accepted | `audit_with_refuses_each_planted_defect` |
 | (l) the test-item scanner forgets a string continued onto the next line | `a_continued_string_does_not_end_the_test_module` |
 | (m) only `'{'` and `'}'` read as character literals, so `'"'` opens a string (Codex review) | `a_quote_character_opens_no_string` |
+| (n) no raw-string openers, so `r#"""#` ends its line inside a string (Codex review) | `a_raw_string_closes_at_its_own_delimiter` |
