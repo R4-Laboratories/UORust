@@ -85,25 +85,30 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
     let mut out = Vec::new();
     let mut depth = 0i32;
     let mut test: Option<TestItem> = None;
+    // Whether the line starts inside a string literal that an earlier line
+    // opened and continued (`\` at its end, or a literal newline).
+    let mut string = false;
     for (i, raw) in text.lines().enumerate() {
         let line = raw.trim();
-        if line.starts_with("//") || line.starts_with("#!") {
+        if !string && (line.starts_with("//") || line.starts_with("#!")) {
             // A `#![deny(...)]` or a comment states policy; it never is the
             // behaviour the gate is looking for.
             continue;
         }
-        let code = uncommented(line);
-        if test.is_none() && line.starts_with("#[cfg(test)]") {
+        let within = string;
+        let code = uncommented(line, within);
+        string = Scan::within(code, within).ends_in_string();
+        if test.is_none() && !within && line.starts_with("#[cfg(test)]") {
             test = Some(TestItem::at(depth));
         }
         match test.as_mut() {
             Some(item) => {
-                if item.read(code, &mut depth) {
+                if item.read(code, within, &mut depth) {
                     test = None;
                 }
             }
             None => {
-                depth += Scan::new(code).map(|c| c.brace).sum::<i32>();
+                depth += Scan::within(code, within).map(|c| c.brace).sum::<i32>();
                 if !code.trim().is_empty() {
                     out.push((i + 1, code));
                 }
@@ -115,9 +120,10 @@ fn effective_lines(text: &str) -> Vec<(usize, &str)> {
 
 /// `line` up to its first `//` outside a string or character literal: a URL
 /// in a string (`"https://..."`) is code, not the start of a comment.
-fn uncommented(line: &str) -> &str {
+/// `within` is whether the line starts inside a string an earlier line opened.
+fn uncommented(line: &str, within: bool) -> &str {
     let mut slash = None;
-    for c in Scan::new(line) {
+    for c in Scan::within(line, within) {
         if !c.quoted && c.ch == '/' {
             if let Some(at) = slash {
                 return &line[..at];
@@ -171,9 +177,9 @@ impl TestItem {
 
     /// Read one line of the item; true when the item ends on it. `depth`
     /// tracks every brace of the line, including any after the item's end.
-    fn read(&mut self, code: &str, depth: &mut i32) -> bool {
+    fn read(&mut self, code: &str, within: bool, depth: &mut i32) -> bool {
         let mut ended = false;
-        for c in Scan::new(code) {
+        for c in Scan::within(code, within) {
             *depth += c.brace;
             if ended || c.quoted {
                 continue;
@@ -289,14 +295,23 @@ struct Scan<'a> {
 }
 
 impl<'a> Scan<'a> {
-    fn new(text: &'a str) -> Self {
+    /// The characters of a line that starts inside a string literal when
+    /// `string` is true: one an earlier line opened and continued.
+    fn within(text: &'a str, string: bool) -> Self {
         Scan {
             chars: text.char_indices(),
             text,
-            string: false,
+            string,
             escaped: false,
             literal: 0,
         }
+    }
+
+    /// Whether the line ends inside a string literal, which the next line
+    /// then continues.
+    fn ends_in_string(mut self) -> bool {
+        for _ in self.by_ref() {}
+        self.string
     }
 }
 
@@ -678,5 +693,25 @@ mod tests {
             "// the gate refuses `{marker}`\npub fn f() {{}}\n"
         ));
         assert!(audit_deferral(&mention).is_ok());
+    }
+
+    /// A string literal continued onto the next line keeps its braces quoted:
+    /// the test module does not end inside it, and the shipped item after the
+    /// module is still read.
+    #[test]
+    fn a_continued_string_does_not_end_the_test_module() {
+        let source = "#[cfg(test)]\nmod tests {\n    fn t() {\n        let s = \"struct W { a: u8, \\\n            b: u8 }\";\n    }\n    fn u() -> Result<(), std::fmt::Error> { Ok(()) }\n}\npub fn f() -> Result<(), std::io::Error> { Ok(()) }\n";
+        let root = shipped_crate(source);
+        let error = audit_limits(&root)
+            .expect_err("the shipped f is read")
+            .to_string();
+        assert!(
+            error.contains("std::io::Error"),
+            "f must be refused: {error}"
+        );
+        assert!(
+            !error.contains("std::fmt::Error"),
+            "test code must stay exempt: {error}"
+        );
     }
 }
