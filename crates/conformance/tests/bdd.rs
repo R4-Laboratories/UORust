@@ -143,11 +143,17 @@ fn brackets(line: &str) -> i32 {
     line.matches('[').count() as i32 - line.matches(']').count() as i32
 }
 
-/// Brace depth change of one line, outside string and character literals.
+/// Brace depth change of one line, outside string and character literals and
+/// before a `//` comment.
 fn braces(line: &str) -> i32 {
-    let (mut n, mut quoted, mut escaped) = (0, false, false);
+    let (mut n, mut quoted, mut escaped, mut slash) = (0, false, false, false);
     let line = line.replace("'{'", "").replace("'}'", "");
     for c in line.chars() {
+        let now = !quoted && c == '/';
+        if now && slash {
+            break;
+        }
+        slash = now;
         match (quoted, escaped, c) {
             (true, true, _) => escaped = false,
             (true, false, '\\') => escaped = true,
@@ -172,6 +178,13 @@ fn test_names_in_drops_ignored_and_conditional_tests() {
             .collect::<BTreeSet<_>>()
     );
     assert!(test_names_in("#![cfg(any())]\n#[test]\nfn whole_file() {}\n").is_empty());
+    // A brace in a comment is not a delimiter: `// }` does not end the gated
+    // module early, and `// {` does not keep it open after it closes.
+    let comments = "#[cfg(any())]\nmod closer {\n    // }\n    #[test]\n    fn hidden_after_closer() {}\n}\n#[cfg(any())]\nmod opener {\n    // {\n    #[test]\n    fn hidden_after_opener() {}\n}\n#[test]\nfn after_comment_braces() {}\n";
+    assert_eq!(
+        test_names_in(comments),
+        BTreeSet::from(["after_comment_braces".to_string()])
+    );
 }
 
 #[test]
