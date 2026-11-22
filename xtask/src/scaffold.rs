@@ -41,7 +41,7 @@ impl Capability {
         };
         if !id_is_well_formed(id) {
             return Err(format!(
-                "{id}: an ID is an uppercase prefix, a hyphen and a number, such as CX-01"
+                "{id}: an ID is two uppercase letters, a hyphen and two digits, such as CX-01"
             )
             .into());
         }
@@ -82,16 +82,9 @@ impl Capability {
     }
 }
 
+/// The register's own ID shape (`repo_model::id_is_well_formed`).
 fn id_is_well_formed(id: &str) -> bool {
-    let Some((prefix, number)) = id.split_once('-') else {
-        return false;
-    };
-    prefix.starts_with(|c: char| c.is_ascii_uppercase())
-        && prefix
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-        && !number.is_empty()
-        && number.bytes().all(|b| b.is_ascii_digit())
+    repo_model::id_is_well_formed(id)
 }
 
 /// A TOML basic string.

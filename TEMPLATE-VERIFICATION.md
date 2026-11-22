@@ -563,3 +563,33 @@ Each plant made with `~/vm-plant-c5.sh`, the suite run, the file restored:
 | (l) `gh pr create --fill`, which reads a local `lane/<n>` the worktree lacks (Codex review) | 1: lane-push exited non-zero |
 
 With every plant restored, all 13 scenarios pass.
+
+## Meta-gate and model refusals that are tested (GATE-05, 06, 09; TEST-01)
+
+The meta-gate (`crates/conformance/src/meta.rs`) now reads the ledger's open
+claims as well as the register's, matches IDs and assertive words as whole
+tokens rather than substrings, refuses an open claim whose statement or whose
+discharging test's name asserts it, and refuses an ID tagged in two scenarios,
+a scenario outside its row's suite and a ledger feature that is not a file.
+`crates/model` refuses a register ID that is not `XX-NN` and a ledger ID
+claimed twice. CM-01..CM-03 are registered. Every refusal of the meta-gate and
+every `ModelError::Inconsistent` refusal has a planted test asserting its
+text.
+
+Each plant made with `~/vm-plant-c10a.sh` in the pinned SDK image, the named
+test run, the file restored:
+
+| Plant | Test that refused it |
+| --- | --- |
+| (a) assertive words matched as substrings again | `ids_and_words_match_as_tokens` |
+| (b) open IDs from the register only | `open_ledger_claims_are_scanned` |
+| (c) no register ID format check | `a_malformed_id_is_refused` |
+| (d) no duplicate ledger ID check | `a_duplicate_ledger_id_is_refused` |
+| (e) no suite check on a scenario | `a_scenario_outside_its_rows_suite_is_refused` |
+| (f) the CM rows renamed out of the register | `claimed_prefixes_are_registered` (`["cm"]`) |
+| (g) no one-scenario-per-ID check | `an_id_tagged_twice_is_refused` |
+| (h) no ledger feature check | `an_unresolved_ledger_feature_is_refused` |
+
+The new ID check in `crates/model` is written in the shape the lift admits
+(`split_once`, `bytes().all`), so `repo_model::Model::check`, which is lifted,
+stays lifted (UE-16).
