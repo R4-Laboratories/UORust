@@ -837,3 +837,9 @@ id = "UE-130"
 level = "build"
 suite = "engine"
 statement = "A caller may recover a locally refused compiler-generated dependency from its catalogue-bound paired implementation in the dependency's own target frame and native ABI, with the caller subject to normal SDK verification"
+
+[[id]]
+id = "UE-131"
+level = "build"
+suite = "engine"
+statement = "Qualified standard-library calls may draw on the retained std compiler capture at its exact source and target binding, preserving prior providers and refusing foreign owners"

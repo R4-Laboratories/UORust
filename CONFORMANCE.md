@@ -151,6 +151,7 @@ model does not sanction.
 | `UE-128` | `build` | A refused compiler closure can use its paired runtime body when its owner, argument types and complete capture layout match, preserving ordinary successful closures and the SDK proof of the caller |
 | `UE-129` | `build` | A uniquely catalogued implementation may recover its own compiler-paired body across otherwise ambiguous method paths, subject to exact source, target, body identity and the ordinary SDK proof |
 | `UE-130` | `build` | A caller may recover a locally refused compiler-generated dependency from its catalogue-bound paired implementation in the dependency's own target frame and native ABI, with the caller subject to normal SDK verification |
+| `UE-131` | `build` | Qualified standard-library calls may draw on the retained std compiler capture at its exact source and target binding, preserving prior providers and refusing foreign owners |
 
 ## factory
 

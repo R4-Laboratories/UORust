@@ -916,3 +916,10 @@ Feature: engine
     When the ordinary body leaves a lowering residue and the paired body has the same interface
     Then the caller can use the paired implementation in the dependency's own target frame
     But the caller stays open when that dependency has no matching compiler pair
+
+  @UE-131 @build
+  Scenario: A dependency is owned by the standard library
+    Given a qualified call whose body is in the pinned std compiler capture
+    When its earlier compiler providers cannot supply the call
+    Then the native projector can select its source-bound std body
+    But a foreign owner cannot borrow that body
