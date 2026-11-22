@@ -8147,7 +8147,7 @@ reason = "mir"
 detail = "mir::Operand::Constant: the constant item wf::Node::word"
 
 [[residue]]
-kappa = "9e77ac4a5be1293c2e1de9e54937a5bed2fccb25bc75b28b1b81574f69dca057"
+kappa = "ecab3224fbbb167d20e2d1da9228f9dbac1cb01315c9d3b3b1dbc758ade95041"
 function = "xtask::audit::Scan<'_>::next"
 reason = "type"
 detail = "type outside the lift: XtaskScan.chars: std::str::CharIndices<'a>"

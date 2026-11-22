@@ -296,15 +296,17 @@ struct Char {
     brace: i32,
 }
 
-/// Whether a line, at some point, is in code or inside a string literal: a
-/// plain one (`"..."`, with escapes) or a raw one (`r#"..."#`) closed only by
-/// a quote and its count of `#`. A literal can span lines, so this is what
-/// one line hands the next.
+/// Whether a line, at some point, is in code, inside a string literal (a
+/// plain one, `"..."` with escapes, or a raw one, `r#"..."#`, closed only by
+/// a quote and its count of `#`), or inside a block comment (`/* ... */`,
+/// which nests, at its depth). Each can span lines, so this is what one line
+/// hands the next; nothing inside a comment opens a string.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Open {
     Code,
     Plain,
     Raw(usize),
+    Block(usize),
 }
 
 /// The length of the raw string opener (`r"`, `r#"`, `br##"`, ...) that
@@ -374,12 +376,31 @@ impl Iterator for Scan<'_> {
                 _ => {}
             }
             true
+        } else if let Open::Block(depth) = self.open {
+            let rest = &self.text[at..];
+            if rest.starts_with("/*") {
+                self.literal = 1;
+                self.open = Open::Block(depth + 1);
+            } else if rest.starts_with("*/") {
+                self.literal = 1;
+                self.open = if depth == 1 {
+                    Open::Code
+                } else {
+                    Open::Block(depth - 1)
+                };
+            }
+            true
         } else if let Open::Raw(hashes) = self.open {
             let rest = &self.text[at + 1..];
             if ch == '"' && rest.len() >= hashes && rest.bytes().take(hashes).all(|b| b == b'#') {
                 self.literal = hashes;
                 self.open = Open::Code;
             }
+            true
+        } else if previous != Some('/') && self.text[at..].starts_with("/*") {
+            // `//*` is a line comment, not a block comment.
+            self.literal = 1;
+            self.open = Open::Block(1);
             true
         } else if ch == '"' {
             self.open = Open::Plain;
@@ -821,5 +842,33 @@ mod tests {
             None,
             "`ar\"` is not a raw opener"
         );
+    }
+
+    /// A quote inside a block comment, on one line or across several, and a
+    /// nested comment, open no string: the module still ends where it does
+    /// and the shipped item after it is audited (afflom's review of C10b).
+    #[test]
+    fn a_block_comment_opens_no_string() {
+        for comment in [
+            "/* \" */",
+            "/* a \"\n            quote */",
+            "/* outer /* \" */ still \" */",
+            "/* } */",
+            "let x = 1; //* a line comment, not a block \"",
+        ] {
+            let source = format!("#[cfg(test)]\nmod tests {{\n    fn t() {{\n        {comment}\n    }}\n    fn u() -> Result<(), std::fmt::Error> {{ Ok(()) }}\n}}\npub fn f() -> Result<(), std::io::Error> {{ Ok(()) }}\n");
+            let root = shipped_crate(&source);
+            let error = audit_limits(&root)
+                .expect_err("the shipped f is read")
+                .to_string();
+            assert!(
+                error.contains("std::io::Error"),
+                "{comment}: f must be refused: {error}"
+            );
+            assert!(
+                !error.contains("std::fmt::Error"),
+                "{comment}: test code must stay exempt: {error}"
+            );
+        }
     }
 }
