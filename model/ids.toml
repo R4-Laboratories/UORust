@@ -849,3 +849,9 @@ id = "UE-132"
 level = "build"
 suite = "engine"
 statement = "A source refusal naming a registry dependency can enter native projection under the same compiler identity, field-view and SDK verdict rules as any other body, preserving the foreign refusal when its semantics are unavailable"
+
+[[id]]
+id = "UE-133"
+level = "build"
+suite = "engine"
+statement = "The MIR reader preserves qualified nullary constructors whose compiler-written type arguments contain compound Rust types and sends them through the existing aggregate model"

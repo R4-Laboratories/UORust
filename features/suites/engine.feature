@@ -930,3 +930,10 @@ Feature: engine
     When its compiler body selects the boolean field
     Then native verification can admit the getter with the foreign field carried abstractly
     But a method requiring unmodeled foreign behavior keeps its foreign refusal
+
+  @UE-133 @build
+  Scenario: A unit variant belongs to an applied algebraic type
+    Given a compiler-written variant path with a nested tuple or array argument
+    When the native projector reads its rvalue
+    Then it retains the owner's type arguments and the variant identity
+    But a malformed path cannot acquire a constructor reading

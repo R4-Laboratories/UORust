@@ -153,6 +153,7 @@ model does not sanction.
 | `UE-130` | `build` | A caller may recover a locally refused compiler-generated dependency from its catalogue-bound paired implementation in the dependency's own target frame and native ABI, with the caller subject to normal SDK verification |
 | `UE-131` | `build` | Qualified standard-library calls may draw on the retained std compiler capture at its exact source and target binding, preserving prior providers and refusing foreign owners |
 | `UE-132` | `build` | A source refusal naming a registry dependency can enter native projection under the same compiler identity, field-view and SDK verdict rules as any other body, preserving the foreign refusal when its semantics are unavailable |
+| `UE-133` | `build` | The MIR reader preserves qualified nullary constructors whose compiler-written type arguments contain compound Rust types and sends them through the existing aggregate model |
 
 ## factory
 

@@ -862,8 +862,11 @@ fn rvalue(text: &str) -> IrRvalue {
             return IrRvalue::Aggregate(IrAggregate::Adt(t[..open].to_string(), None), ops);
         }
     }
+    // rustc can print a nullary constructor with a tuple, array or function
+    // pointer in its owner. Use the Rust path grammar for compound spellings.
     if t.chars()
         .all(|c| c.is_ascii_alphanumeric() || "_:<>, &'".contains(c))
+        || (t.contains("::") && syn::parse_str::<syn::Path>(t).is_ok())
     {
         return IrRvalue::Aggregate(adt(t), Vec::new());
     }
@@ -898,7 +901,7 @@ pub(crate) fn split_path(path: &str) -> Vec<&str> {
     while i < bytes.len() {
         match bytes[i] {
             b'<' => depth += 1,
-            b'>' => depth -= 1,
+            b'>' if i == 0 || bytes[i - 1] != b'-' => depth -= 1,
             b':' if depth == 0 && bytes.get(i + 1) == Some(&b':') => {
                 // `::<` opens the generic arguments of this segment, except
                 // `::<impl X>`, a segment of its own.
@@ -1212,6 +1215,26 @@ fn sum(_1: &[u64], _2: (u8, bool)) -> u64 {
             place("_2[1 of 3]").map(|p| p.projection),
             Some(vec![IrProjection::ConstantIndex(1, false)])
         );
+    }
+
+    #[test]
+    fn qualified_nullary_constructors_keep_compound_types_ue_133() {
+        for (owner, variant) in [
+            ("std::option::Option::<(&x::Item, [u8; 3])>", "None"),
+            ("x::Mode::<Result<(u8, bool), x::Error>>", "Idle"),
+            ("x::Mode::<fn(x::Item) -> x::Result>", "Idle"),
+        ] {
+            let text = format!("{owner}::{variant}");
+            assert!(
+                matches!(rvalue(&text),
+                IrRvalue::Aggregate(IrAggregate::Adt(t, Some(v)), fields)
+                    if t == owner && v == variant && fields.is_empty()),
+                "lost compiler constructor {text}"
+            );
+        }
+        for malformed in ["x::Mode::<(u8,, bool)>::Idle", "x::Mode::<[u8; ]>::Idle"] {
+            assert!(matches!(rvalue(malformed), IrRvalue::Other(..)));
+        }
     }
 
     #[test]
