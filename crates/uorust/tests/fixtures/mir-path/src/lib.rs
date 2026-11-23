@@ -204,3 +204,17 @@ pub fn through_raw(x: u32) -> u32 {
         *p
     }
 }
+
+/// One function for each build configuration: the dump compiles one body,
+/// and the source cannot say which, so the path is one residue row whose
+/// body the MIR path never translates.
+#[cfg(unix)]
+pub fn split(x: u32) -> u32 {
+    x.wrapping_add(1)
+}
+
+/// One function for each build configuration.
+#[cfg(not(unix))]
+pub fn split(x: u32) -> u32 {
+    x
+}

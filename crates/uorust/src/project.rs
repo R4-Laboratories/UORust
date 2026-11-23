@@ -111,6 +111,83 @@ struct Notes {
     /// The acceptance roots each package's tests yield, by package name: the
     /// closed Boolean definitions the Behavior module proves true.
     roots: BTreeMap<String, Vec<String>>,
+    /// The function paths two or more definitions of product code name: cfg
+    /// variants the dump's configuration does not decide. Each is one
+    /// residue `Collision` row, since the source cannot say which body the
+    /// build compiled.
+    multi: BTreeSet<String>,
+}
+
+/// A function row of the register, by the table it is written to.
+enum Row {
+    Lifted(Span, String, Vec<String>),
+    Effect(Span, String),
+    Foreign(Span, String),
+    Residue(Span, Residue),
+}
+
+impl Row {
+    /// How little the row claims: a lifted row claims most, a residue row
+    /// least.
+    fn rank(&self) -> u8 {
+        match self {
+            Row::Lifted(..) => 0,
+            Row::Effect(..) => 1,
+            Row::Foreign(..) => 2,
+            Row::Residue(..) => 3,
+        }
+    }
+}
+
+impl Notes {
+    /// The rank of the row a path has, if it has one.
+    fn held(&self, path: &str) -> Option<u8> {
+        if self.residue.contains_key(path) {
+            Some(3)
+        } else if self.foreign.contains_key(path) {
+            Some(2)
+        } else if self.effects.contains_key(path) {
+            Some(1)
+        } else if self.lifted.contains_key(path) {
+            Some(0)
+        } else {
+            None
+        }
+    }
+
+    /// Writes a path's one row. A row that claims more than the one the
+    /// path has yields to it, and one that claims as little or less takes
+    /// its place: residue over foreign over effect over lifted. Only the MIR
+    /// lift (`lift`) replaces a residue row, and nothing replaces the
+    /// `Collision` row of a path in `multi`.
+    fn put(&mut self, path: String, row: Row, lift: bool) {
+        let yields = match self.held(&path) {
+            None => false,
+            Some(3) if self.multi.contains(&path) => true,
+            Some(held) => held > row.rank() && !(lift && held == 3),
+        };
+        if yields {
+            return;
+        }
+        self.lifted.remove(&path);
+        self.effects.remove(&path);
+        self.foreign.remove(&path);
+        self.residue.remove(&path);
+        match row {
+            Row::Lifted(span, definition, divergence) => {
+                self.lifted.insert(path, (span, definition, divergence));
+            }
+            Row::Effect(span, effect) => {
+                self.effects.insert(path, (span, effect));
+            }
+            Row::Foreign(span, detail) => {
+                self.foreign.insert(path, (span, detail));
+            }
+            Row::Residue(span, reason) => {
+                self.residue.insert(path, (span, reason));
+            }
+        }
+    }
 }
 
 impl Model {
@@ -178,16 +255,11 @@ impl Model {
                 let detail = format!(
                     "takes or returns {ty}, a type of the {dep} crate with no LexLean model"
                 );
-                // A path two functions project to (a name collision) keeps
-                // one row: residue, wherever one of them is residue.
-                if !notes.residue.contains_key(&self.path(r)) {
-                    notes.foreign.insert(self.path(r), (span, detail));
-                }
+                notes.put(self.path(r), Row::Foreign(span, detail), false);
                 return;
             }
         }
-        notes.foreign.remove(&self.path(r));
-        notes.residue.insert(self.path(r), (span, reason));
+        notes.put(self.path(r), Row::Residue(span, reason), false);
     }
 
     /// A function the lift did not take: an effect row when it reaches an
@@ -201,9 +273,7 @@ impl Model {
     ) {
         let span = self.func(r).span.clone();
         match effectful.get(&r) {
-            Some(effect) => {
-                notes.effects.insert(self.path(r), (span, effect.clone()));
-            }
+            Some(effect) => notes.put(self.path(r), Row::Effect(span, effect.clone()), false),
             None => self.record_residue(notes, r, span, reason),
         }
     }
@@ -325,6 +395,7 @@ pub(crate) fn project(
     ctx.enum_routes = enum_routes;
     notes.refusals.extend(refused);
     let ctx = ctx;
+    notes.multi = multi_definition_paths(&ctx);
 
     let prefix = pascal(&[&options.name]);
     let mut modules = Vec::new();
@@ -355,16 +426,7 @@ pub(crate) fn project(
     let supply = supply(&ctx);
     let library = library(ws, &prefix, &behavior, &mut notes);
     // The κ of every function of product code: the question its row answers.
-    let kappas: BTreeMap<String, String> = ctx
-        .all_fns()
-        .into_iter()
-        .filter(|&r| ctx.product(r))
-        .map(|r| {
-            let path = ctx.path(r);
-            let kappa = crate::register::kappa(&path, &ctx.func(r).tokens);
-            (path, kappa)
-        })
-        .collect();
+    let kappas = kappas(&ctx, &notes.multi);
     // The lift register of this run, read from the function rows the
     // frontier is about to carry: what the queue ranks and the Quality facet
     // measures is what a reader of the frontier finds.
@@ -3759,14 +3821,11 @@ fn behavior(
         .iter()
         .map(|_| (Vec::new(), BTreeMap::new()))
         .collect();
-    // How many functions of product code each path names, and how many
-    // methods each type has of each name over its crate. Rust reads
-    // `Type::name` and `value.name()` as the type's one method of that name,
-    // an inherent one before a trait's.
-    let mut pathed: BTreeMap<String, usize> = BTreeMap::new();
+    // How many methods each type has of each name over its crate. Rust
+    // reads `Type::name` and `value.name()` as the type's one method of that
+    // name, an inherent one before a trait's.
     let mut methods: BTreeMap<(usize, String, String), usize> = BTreeMap::new();
     for &r in all.iter().filter(|&&r| ctx.product(r)) {
-        *pathed.entry(ctx.path(r)).or_default() += 1;
         let f = ctx.func(r);
         if let (Some(o), false) = (&f.owner, f.in_trait) {
             let owner = file_scopes[&(r.pkg, r.file)].resolve(o);
@@ -3792,11 +3851,11 @@ fn behavior(
                 || types.structs.contains_key(&types.resolve(o))
                 || types.datas.contains_key(&types.resolve(o))
         };
-        // A path Rust's own naming leaves to two trait methods (an impl or
-        // a trait declared once per configuration) is one row, and names
-        // neither of them.
-        if (f.implements.is_some() || f.in_trait) && pathed[&ctx.path(r)] > 1 {
-            ctx.stopped(notes, &effectful, r, Residue::Collision(ctx.path(r)));
+        // A path Rust's own naming leaves to two definitions (a function,
+        // an impl or a trait declared once per configuration) is one row,
+        // and names neither of them: neither becomes a candidate.
+        if notes.multi.contains(&ctx.path(r)) {
+            collide(ctx, notes, r);
             continue;
         }
         let fn_syntax = syntax.function(&ctx.file(r).rel, r.idx);
@@ -4178,21 +4237,12 @@ fn behavior(
                 // not lift, the path's row stays the one that says so,
                 // since the κ the register holds for the path may be
                 // either function's.
-                let path = ctx.path(r);
-                if notes.residue.contains_key(&path)
-                    || notes.foreign.contains_key(&path)
-                    || notes.effects.contains_key(&path)
-                {
-                    continue;
-                }
-                notes.lifted.insert(
-                    path,
-                    (
-                        ctx.func(r).span.clone(),
-                        qualified(BEHAVIOR, &c.name),
-                        out.divergences.get(&c.rust).cloned().unwrap_or_default(),
-                    ),
+                let row = Row::Lifted(
+                    ctx.func(r).span.clone(),
+                    qualified(BEHAVIOR, &c.name),
+                    out.divergences.get(&c.rust).cloned().unwrap_or_default(),
                 );
+                notes.put(ctx.path(r), row, false);
             }
         }
         // A closed instance is a theorem only where the kernel can compute it.
@@ -4476,6 +4526,11 @@ fn mir_lift(
     let mut names: BTreeSet<String> = taken.clone();
     let residue: Vec<String> = notes.residue.keys().cloned().collect();
     for path in residue {
+        // A path of cfg variants: the dump holds one body, and the source
+        // cannot say which.
+        if notes.multi.contains(&path) {
+            continue;
+        }
         let Some(&r) = product.get(&path) else {
             continue;
         };
@@ -4506,7 +4561,7 @@ fn mir_lift(
         };
         if !names.insert(name.clone()) {
             let span = f.span.clone();
-            notes.residue.insert(path, (span, Residue::Collision(name)));
+            notes.put(path, Row::Residue(span, Residue::Collision(name)), false);
             continue;
         }
         let types = scope(r);
@@ -4545,7 +4600,7 @@ fn mir_lift(
             }
             Err(reason) => {
                 let span = f.span.clone();
-                notes.residue.insert(path, (span, mir_residue(reason)));
+                notes.put(path, Row::Residue(span, mir_residue(reason)), false);
             }
         }
     }
@@ -4598,7 +4653,7 @@ fn mir_lift(
             }
             Err(reason) => {
                 let span = ctx.func(r).span.clone();
-                notes.residue.insert(path, (span, mir_residue(reason)));
+                notes.put(path, Row::Residue(span, mir_residue(reason)), false);
             }
         }
     }
@@ -4724,15 +4779,12 @@ fn mir_lift(
             body_decls.push(with_axioms(d.clone(), &learned));
         }
         out.types.extend(t.lowered.types.iter().cloned());
-        notes.residue.remove(&t.path);
-        notes.lifted.insert(
-            t.path.clone(),
-            (
-                ctx.func(t.r).span.clone(),
-                qualified(BEHAVIOR, &t.name),
-                Vec::new(),
-            ),
+        let row = Row::Lifted(
+            ctx.func(t.r).span.clone(),
+            qualified(BEHAVIOR, &t.name),
+            Vec::new(),
         );
+        notes.put(t.path.clone(), row, true);
     }
     for t in done.values() {
         let decls: Vec<String> = t
@@ -4753,9 +4805,8 @@ fn mir_lift(
         ));
         if let Some(cause) = causes.get(&t.name) {
             let span = ctx.func(t.r).span.clone();
-            notes
-                .residue
-                .insert(t.path.clone(), (span, Residue::Mir(cause.clone())));
+            let row = Row::Residue(span, Residue::Mir(cause.clone()));
+            notes.put(t.path.clone(), row, false);
         }
     }
     out.decls.extend(in_dependency_order(aux));
@@ -5583,6 +5634,64 @@ fn unlifted_type(
 /// qualified by its module, and by its target where that is not the
 /// library, so that no two of them can meet. A name only one module
 /// declares keeps its own, and so its definition and every κ's verdict.
+/// The function paths two or more definitions of product code name.
+fn multi_definition_paths(ctx: &Model) -> BTreeSet<String> {
+    let mut pathed: BTreeMap<String, usize> = BTreeMap::new();
+    for r in ctx.all_fns().into_iter().filter(|&r| ctx.product(r)) {
+        *pathed.entry(ctx.path(r)).or_default() += 1;
+    }
+    pathed
+        .into_iter()
+        .filter(|&(_, n)| n > 1)
+        .map(|(path, _)| path)
+        .collect()
+}
+
+/// A definition of a path in `multi`: the path's one residue `Collision`
+/// row, and one `Refusal::Collision`, at the first definition by source
+/// order.
+fn collide(ctx: &Model, notes: &mut Notes, r: FnRef) {
+    let path = ctx.path(r);
+    let span = ctx.func(r).span.clone();
+    if !notes.residue.contains_key(&path) {
+        notes.refusals.insert(Refusal::Collision {
+            span: span.clone(),
+            name: path.clone(),
+        });
+    }
+    ctx.record_residue(notes, r, span, Residue::Collision(path));
+}
+
+/// The κ of every function path of product code. A path one definition
+/// names has `kappa(path, tokens)`. A path in `multi` frames its
+/// definitions' token texts, sorted by bytes, each as its byte length, a
+/// colon, the text and a newline, so its κ does not depend on source order.
+fn kappas(ctx: &Model, multi: &BTreeSet<String>) -> BTreeMap<String, String> {
+    let mut texts: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for r in ctx.all_fns().into_iter().filter(|&r| ctx.product(r)) {
+        texts
+            .entry(ctx.path(r))
+            .or_default()
+            .push(&ctx.func(r).tokens);
+    }
+    texts
+        .into_iter()
+        .map(|(path, mut tokens)| {
+            let kappa = if multi.contains(&path) {
+                tokens.sort_unstable_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+                let framed: String = tokens
+                    .iter()
+                    .map(|t| format!("{}:{t}\n", t.len()))
+                    .collect();
+                crate::register::kappa(&path, &framed)
+            } else {
+                crate::register::kappa(&path, tokens.last().copied().unwrap_or_default())
+            };
+            (path, kappa)
+        })
+        .collect()
+}
+
 fn homonym_fns(ctx: &Model) -> BTreeMap<FnSite, (String, String)> {
     let mut sites: BTreeMap<(usize, String), BTreeSet<FnSite>> = BTreeMap::new();
     for r in ctx.all_fns() {
@@ -6265,6 +6374,13 @@ mod tests {
     /// The frontier of a one-crate workspace of these files, written under
     /// the system's temporary directory and projected.
     fn frontier_of(name: &str, files: &[(&str, &str)]) -> String {
+        let projected = projection_of(name, files);
+        String::from_utf8(projected["frontier.toml"].clone()).expect("text")
+    }
+
+    /// The whole projection of a one-crate workspace of these files: path
+    /// -> bytes.
+    fn projection_of(name: &str, files: &[(&str, &str)]) -> BTreeMap<String, Vec<u8>> {
         let dir = std::env::temp_dir().join(format!("uorust-lib-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let manifest =
@@ -6282,7 +6398,7 @@ mod tests {
         };
         let projected = crate::project_workspace(&dir, &options).expect("a projection");
         let _ = std::fs::remove_dir_all(&dir);
-        String::from_utf8(projected["frontier.toml"].clone()).expect("text")
+        projected
     }
 
     /// The rows of a frontier that are of this function: each one's table
@@ -6424,8 +6540,15 @@ mod tests {
         let frontier = frontier_of("paths", NAMES);
         let rows = rows_of(&frontier, "paths::width", "detail");
         assert_eq!(rows.len(), 1, "{rows:?}");
-        // The row is the one that claims least: the function not lifted.
-        assert_eq!(rows[0].0, "residue");
+        // The row is the one that claims least: the source cannot say which
+        // of the two the build compiled.
+        assert_eq!(
+            rows[0],
+            (
+                "residue".to_string(),
+                "another function of the crate is also named paths::width".to_string()
+            )
+        );
         // Two traits' methods of one name on one type are two paths, each
         // with its own row.
         for path in [
@@ -6435,6 +6558,164 @@ mod tests {
             let rows = rows_of(&frontier, path, "function");
             assert_eq!(rows.len(), 1, "{path}: {rows:?}");
         }
+    }
+
+    // One row per function path across cfg variants the dump's configuration
+    // does not decide (#37).
+
+    /// A crate whose `lib.rs` declares `first` under `cfg(unix)` and
+    /// `second` under `cfg(not(unix))`.
+    fn variants(first: &str, second: &str) -> String {
+        format!(
+            "//! Variants.\n/// One.\n#[cfg(unix)]\n{first}\n\n\
+             /// The other.\n#[cfg(not(unix))]\n{second}\n"
+        )
+    }
+
+    const READS: &str = "pub fn g() -> u8 {\n    let _ = std::fs::read(\"x\");\n    1\n}";
+    const PURE: &str = "pub fn g() -> u8 {\n    2\n}";
+
+    /// The one row of `function`, as a residue `Collision` row of its crate.
+    fn assert_one_collision_row(frontier: &str, function: &str) {
+        assert_eq!(
+            rows_of(frontier, function, "detail"),
+            vec![(
+                "residue".to_string(),
+                format!("another function of the crate is also named {function}")
+            )],
+            "{frontier}"
+        );
+    }
+
+    #[test]
+    fn an_effect_and_a_residue_variant_share_one_row() {
+        let source = variants(READS, PURE);
+        let frontier = frontier_of("shell", &[("src/lib.rs", &source)]);
+        assert_one_collision_row(&frontier, "shell::g");
+    }
+
+    #[test]
+    fn a_foreign_and_an_effect_variant_share_one_row() {
+        let foreign = "pub fn g(v: Value) -> bool {\n    v.is_null()\n}";
+        let effect = "pub fn g(v: Value) -> bool {\n    let _ = std::fs::read(\"x\");\n    \
+                      v.is_null()\n}";
+        let source = variants(foreign, effect).replacen(
+            "//! Variants.\n",
+            "//! Variants.\nuse serde_json::Value;\n",
+            1,
+        );
+        let frontier = resolved_frontier(
+            "variants",
+            "\n[dependencies]\nserde_json = \"1\"\n",
+            &source,
+        );
+        assert_one_collision_row(&frontier, "w::g");
+    }
+
+    #[test]
+    fn a_lifting_variant_emits_no_decl() {
+        let lifts = "pub fn k() -> u8 {\n    1\n}";
+        let reads = "pub fn k() -> u8 {\n    let _ = std::fs::read(\"x\");\n    2\n}";
+        for (first, second) in [(lifts, reads), (reads, lifts)] {
+            let source = variants(first, second);
+            let projected = projection_of("held", &[("src/lib.rs", &source)]);
+            let text = |path: &str| {
+                String::from_utf8(projected.get(path).cloned().unwrap_or_default()).expect("text")
+            };
+            let frontier = text("frontier.toml");
+            assert_one_collision_row(&frontier, "held::k");
+            assert!(
+                !text("src/Behavior.lex.tex").contains("name: k,"),
+                "{}",
+                text("src/Behavior.lex.tex")
+            );
+            // One `Refusal::Collision` of the path, at the first definition.
+            // (The interface's `callHeldK` is a refusal of its own.)
+            let refusals: Vec<&str> = frontier
+                .split("\n[[refusal]]\n")
+                .skip(1)
+                .filter(|r| r.contains("held::k is the projection of more than one fact"))
+                .collect();
+            assert_eq!(refusals.len(), 1, "{frontier}");
+            assert!(
+                refusals[0].contains("reason = \"name-collision\"")
+                    && refusals[0].contains("span = \"src/lib.rs:4\""),
+                "{frontier}"
+            );
+        }
+    }
+
+    #[test]
+    fn variant_order_does_not_change_the_kappa() {
+        let kappa = |source: String| {
+            let frontier = frontier_of("order", &[("src/lib.rs", &source)]);
+            rows_of(&frontier, "order::g", "kappa")
+        };
+        let forward = kappa(variants(READS, PURE));
+        assert_eq!(forward.len(), 1, "{forward:?}");
+        assert_eq!(forward, kappa(variants(PURE, READS)));
+    }
+
+    #[test]
+    fn a_single_definition_keeps_its_kappa() {
+        let source = "//! One.\n/// One definition.\npub fn h() -> u8 {\n    3\n}\n";
+        let frontier = frontier_of("single", &[("src/lib.rs", source)]);
+        let rows = rows_of(&frontier, "single::h", "kappa");
+        let tokens = crate::ingest::read_text(source)
+            .0
+            .fns
+            .into_iter()
+            .find(|f| f.name == "h")
+            .expect("h")
+            .tokens;
+        assert_eq!(
+            rows,
+            vec![(
+                "lifted".to_string(),
+                crate::register::kappa("single::h", &tokens)
+            )]
+        );
+    }
+
+    #[test]
+    fn the_guarded_insert_keeps_the_precedence() {
+        let tables = |notes: &Notes, path: &str| {
+            [
+                notes.residue.contains_key(path),
+                notes.foreign.contains_key(path),
+                notes.effects.contains_key(path),
+                notes.lifted.contains_key(path),
+            ]
+        };
+        let lifted = || Row::Lifted(at(1), "Behavior::f".into(), Vec::new());
+        let residue = || Row::Residue(at(1), Residue::Type("Wide".into()));
+        let mut notes = Notes::default();
+        // An effect row, then a lifted insert: the effect row.
+        notes.put("c::e".into(), Row::Effect(at(1), "Fs effect".into()), false);
+        notes.put("c::e".into(), lifted(), false);
+        assert_eq!(tables(&notes, "c::e"), [false, false, true, false]);
+        // A residue row, then a foreign insert: the residue row.
+        notes.put("c::r".into(), residue(), false);
+        notes.put(
+            "c::r".into(),
+            Row::Foreign(at(1), "serde_json".into()),
+            false,
+        );
+        assert_eq!(tables(&notes, "c::r"), [true, false, false, false]);
+        // A residue row, then the MIR lift's insert: the lifted row.
+        notes.put("c::m".into(), residue(), false);
+        notes.put("c::m".into(), lifted(), true);
+        assert_eq!(tables(&notes, "c::m"), [false, false, false, true]);
+        // A path in `multi`: the MIR lift's insert leaves its `Collision` row.
+        notes.multi.insert("c::v".into());
+        let collision = Row::Residue(at(1), Residue::Collision("c::v".into()));
+        notes.put("c::v".into(), collision, false);
+        notes.put("c::v".into(), lifted(), true);
+        assert_eq!(tables(&notes, "c::v"), [true, false, false, false]);
+        assert!(matches!(
+            notes.residue["c::v"].1,
+            Residue::Collision(ref n) if n == "c::v"
+        ));
     }
 
     // Functions refused by their signature or misread by where they stand:
@@ -6911,7 +7192,7 @@ mod tests {
 
     use super::{
         frontier, function_rows, refusal_queue, within_limit, Notes, Refusal, Register, Residue,
-        Span, UorustError, FRONTIER, LEXLEAN_TOML, MAX_FILE_BYTES,
+        Row, Span, UorustError, FRONTIER, LEXLEAN_TOML, MAX_FILE_BYTES,
     };
 
     fn at(line: usize) -> Span {

@@ -765,3 +765,49 @@ Not pinned: the success path of `bridge::verify`, which runs `lexlean` and
 Lean and so needs the SDK's tools on PATH; it stays open in GAP-TEST-04. The
 core fixture's bridge project has no theorem part, since both its bodies are
 pending, so `render_parts` of a part with blocks is not in the golden.
+
+## Function paths with cfg variants (#37)
+
+A function path two or more definitions of product code name, under `cfg`
+predicates the dump's `Config` does not decide (`unix`, `target_os`), now
+projects one register row: residue `Collision`, with the existing detail and
+one `Refusal::Collision` at the first definition. Before, an effect variant
+beside a residue variant gave the path two rows, in `effects` and `residue`,
+and the projection failed with "has more than one row". lexlean's
+`acquire_lock` is that case.
+
+- `multi_definition_paths` counts product definitions per path once, into
+  `Notes::multi`. The `pathed` rule stops every definition of such a path
+  before candidacy (`collide`, through `record_residue`), so neither variant
+  lifts or declares a definition.
+- The MIR residue loop skips paths in `multi` before `callees.insert`, so the
+  one body the dump holds is never translated.
+- Every `Notes` insert goes through `Notes::put`: residue over foreign over
+  effect over lifted; only the MIR lift replaces a residue row; nothing
+  replaces the `Collision` row of a path in `multi`.
+- The κ of a path in `multi` is `kappa(path, framed)`, the definitions'
+  token texts sorted by bytes, each framed as `len:tokens\n`. A path of one
+  definition keeps `kappa(path, tokens)`.
+- `tests/fixtures/mir-path` gains the pair `split`, which
+  `a_cfg_pair_reaches_no_mir_translation` projects under `Trial::All`. It
+  needs no verdict, since it is never translated.
+- `two_functions_of_one_path_share_one_row` keeps one row; its reason is
+  now `Collision` instead of `Type`.
+
+Each plant made in `~/w7` in the pinned SDK image, the test run, the file
+restored:
+
+| Plant | Test that refused it |
+| --- | --- |
+| (a) the guarded insert bypassed in `stopped` | none alone (see below); with (c), `an_effect_and_a_residue_variant_share_one_row` ("shell::g has more than one row") |
+| (b) the last-wins κ restored | `variant_order_does_not_change_the_kappa` |
+| (c) the `pathed` rule limited to trait methods again | `a_lifting_variant_emits_no_decl` (the row, and with the row assertion removed, `definition{name: k, ...}`) |
+| (d) the guarded insert made last-wins | `the_guarded_insert_keeps_the_precedence` |
+| (e) the MIR loop's skip removed | `a_cfg_pair_reaches_no_mir_translation` ("split is declared") |
+
+Plant (a) alone survives the whole `uorust` library suite. The `pathed` rule
+records a multi-definition path through `record_residue`, never `stopped`,
+so no path in `multi` reaches the effect insert in `stopped`, and a path of
+one definition never has a second row there to meet. The guarded insert in
+`stopped` is the second line behind the `pathed` rule: with the rule limited
+to trait methods (plant (c)), bypassing it gives the path two rows again.

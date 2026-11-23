@@ -1661,6 +1661,30 @@ fn the_prover_keeps_a_decided_register_ue_17() {
     );
 }
 
+/// A path two cfg variants define, of which the dump compiles one body
+/// (#37): one residue `Collision` row, and no translation or declaration of
+/// either body, even on the trial that admits every translation.
+#[test]
+fn a_cfg_pair_reaches_no_mir_translation() {
+    let trial = walk(Default::default(), uorust::mir::Trial::All);
+    assert_eq!(
+        residue_detail(&trial, "walk::split").as_deref(),
+        Some("another function of the crate is also named walk::split")
+    );
+    let behavior = text(&trial, "src/Behavior.lex.tex");
+    // The name the MIR path gives a free function (project.rs, the residue
+    // loop): `split`, or `walkSplit` where another definition took `split`.
+    // Both are absent.
+    for name in ["split", "walkSplit"] {
+        assert!(
+            !behavior.contains(&format!("name: {name},")),
+            "{name} is declared"
+        );
+    }
+    let listing = text(&trial, uorust::mir::CANDIDATES);
+    assert!(!listing.contains("function = \"walk::split\""), "{listing}");
+}
+
 /// A planted defect: a shard whose rust-src is absent. Its census refuses,
 /// so the shard and the run are red, rather than translating every body
 /// against no declarations and recording what it got.

@@ -5,7 +5,7 @@
 # stops the functions it counts (the detail their rows state, under its
 # cause), the one that stops the most first: the work queue.
 
-# Honesty report: 348 of 1534 functions of product code are lifted; 901
+# Honesty report: 349 of 1540 functions of product code are lifted; 906
 # are residue, 95 foreign and 190 effect rows.
 # Residue by cause:
 #   arithmetic: 1
@@ -218,7 +218,7 @@
 #     59 a loop nested in a loop, whose helpers would call each other
 #   mir::TerminatorKind::SwitchInt: 1
 #     1 a loop whose header does not exit on an order of naturals, so no measure is derived
-#   mir::Ty: 353
+#   mir::Ty: 358
 #     1 A0
 #     1 K
 #     2 audit::Scan<'_>
@@ -249,7 +249,7 @@
 #     2 mir::lower::Cx<'_>
 #     1 mir::lower::Fun<'_, '_>
 #     1 proc_macro2::Ident
-#     7 project::Notes
+#     10 project::Notes
 #     3 project::Options
 #     3 repo_model::Model
 #     2 serde_json::Value
@@ -278,8 +278,10 @@
 #     1 std::iter::Enumerate<std::slice::Iter<'_, (std::string::String, std::string::String)>>
 #     1 std::iter::Enumerate<std::slice::Iter<'_, project::Component>>
 #     2 std::iter::Enumerate<std::slice::Iter<'_, std::vec::Vec<char>>>
-#     1 std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5746:17: 5746:20}>
+#     1 std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5855:17: 5855:20}>
 #     1 std::iter::Filter<std::slice::Iter<'_, facts::FnFact>, {closure@crates/uorust/src/ingest.rs:746:32: 746:35}>
+#     1 std::iter::Filter<std::vec::IntoIter<project::FnRef>, {closure@crates/uorust/src/project.rs:5640:47: 5640:51}>
+#     1 std::iter::Filter<std::vec::IntoIter<project::FnRef>, {closure@crates/uorust/src/project.rs:5671:47: 5671:51}>
 #     1 std::iter::FlatMap<std::collections::btree_set::Iter<'_, std::string::String>, std::vec::Vec<lift::Ty>, {closure@crates/uorust/src/lift.rs:1099:54: 1099:57}>
 #     1 std::iter::Map<std::collections::btree_set::Iter<'_, std::string::String>, {closure@crates/uorust/src/order.rs:182:37: 182:40}>
 #     1 std::iter::Map<std::slice::Iter<'_, &str>, {closure@crates/uorust/src/order.rs:121:18: 121:21}>
@@ -327,7 +329,7 @@
 #     1 std::str::Split<'_, &str>
 #     1 std::str::Split<'_, [char; 2]>
 #     1 std::str::Split<'_, char>
-#     1 std::str::Split<'_, {closure@crates/uorust/src/project.rs:6086:16: 6086:30}>
+#     1 std::str::Split<'_, {closure@crates/uorust/src/project.rs:6195:16: 6195:30}>
 #     1 std::str::SplitWhitespace<'_>
 #     1 std::str::Utf8Error
 #     1 syn::Generics
@@ -489,9 +491,9 @@
 spec = "uorust/register/1"
 
 [lift]
-functions = 1534
-lifted = 348
-residue = 901
+functions = 1540
+lifted = 349
+residue = 906
 foreign = 95
 effect = 190
 
@@ -586,6 +588,11 @@ cause = "mir::ProjectionElem::Downcast"
 functions = 10
 
 [[construct]]
+construct = "mir::Ty: project::Notes"
+cause = "mir::Ty"
+functions = 10
+
+[[construct]]
 construct = "Fs effect: std::fs::read"
 cause = "effect"
 functions = 9
@@ -643,11 +650,6 @@ functions = 7
 [[construct]]
 construct = "mir::TerminatorKind::Call: uorust::lift::take_try, whose translation is not admitted"
 cause = "mir::TerminatorKind::Call"
-functions = 7
-
-[[construct]]
-construct = "mir::Ty: project::Notes"
-cause = "mir::Ty"
 functions = 7
 
 [[construct]]
@@ -2526,12 +2528,22 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5746:17: 5746:20}>"
+construct = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5855:17: 5855:20}>"
 cause = "mir::Ty"
 functions = 1
 
 [[construct]]
 construct = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::FnFact>, {closure@crates/uorust/src/ingest.rs:746:32: 746:35}>"
+cause = "mir::Ty"
+functions = 1
+
+[[construct]]
+construct = "mir::Ty: std::iter::Filter<std::vec::IntoIter<project::FnRef>, {closure@crates/uorust/src/project.rs:5640:47: 5640:51}>"
+cause = "mir::Ty"
+functions = 1
+
+[[construct]]
+construct = "mir::Ty: std::iter::Filter<std::vec::IntoIter<project::FnRef>, {closure@crates/uorust/src/project.rs:5671:47: 5671:51}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -2686,7 +2698,7 @@ cause = "mir::Ty"
 functions = 1
 
 [[construct]]
-construct = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6086:16: 6086:30}>"
+construct = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6195:16: 6195:30}>"
 cause = "mir::Ty"
 functions = 1
 
@@ -7673,14 +7685,26 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: std::collections::BTreeMap::get"
 
 [[residue]]
-kappa = "31b99c40f35fdf9966b0f614cf8f1a8c2d6e5c6dd0bb5b1c7570e1ff4541ab65"
+kappa = "89d0f5225b96cb778a1dba18d73fbf43638d472f4a448bf52208eb3f53a51226"
 function = "uorust::project::Model::record_residue"
 reason = "mir"
 detail = "mir::Ty: project::Notes"
 
 [[residue]]
-kappa = "720eacfc6ff882fd2c22661a4c1198c7892f80acbe0af4cab258eb4f2af52b2a"
+kappa = "397ee817955b8fcdec32e2807dcb616dd06d18efc4ba4bd403c1e69234e01e91"
 function = "uorust::project::Model::stopped"
+reason = "mir"
+detail = "mir::Ty: project::Notes"
+
+[[residue]]
+kappa = "127ad0daf5af08eac7acae891ad1c4df992da51864e08a788731dfdd3c2b9401"
+function = "uorust::project::Notes::held"
+reason = "mir"
+detail = "mir::Ty: project::Notes"
+
+[[residue]]
+kappa = "6c6481f5303b56800d7d81085bc9201e60bcadb6f95e9752f507aca2c6654c2f"
+function = "uorust::project::Notes::put"
 reason = "mir"
 detail = "mir::Ty: project::Notes"
 
@@ -7709,7 +7733,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: project::indexed"
 
 [[residue]]
-kappa = "5ed00b90d0cc4723f46045505e92e9e2e67c13eae7f87c6d27a6512ec834ab15"
+kappa = "b5860ad2fb0e05b919d8a9fff2d16bcdbc6e2ef9bebbc472ed243bdab56a38e9"
 function = "uorust::project::behavior"
 reason = "mir"
 detail = "mir::Ty: project::Notes"
@@ -7725,6 +7749,12 @@ kappa = "088e89b79f5e816d55d327e9e51126bbbb5cf6e30e2159626747fc6b0ad9a216"
 function = "uorust::project::calls_through_self"
 reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
+
+[[residue]]
+kappa = "5c37281626ec6aaf7a22eb276a7a9b96a6ede98937209cab1dcb23df1a7f9c55"
+function = "uorust::project::collide"
+reason = "mir"
+detail = "mir::Ty: project::Notes"
 
 [[residue]]
 kappa = "e1e7f993a8237789b897327ae2b42798d69394213d30b9fa240996dd0e57a150"
@@ -7778,7 +7808,7 @@ detail = "mir::Ty: std::collections::BTreeSet<lift::Ty>"
 kappa = "dfc0d7cab9d26456c3716f11b6f77193223b923bb050d34e875d8a1b9e8c9a22"
 function = "uorust::project::foreign_crate"
 reason = "mir"
-detail = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5746:17: 5746:20}>"
+detail = "mir::Ty: std::iter::Filter<std::slice::Iter<'_, facts::Dep>, {closure@crates/uorust/src/project.rs:5855:17: 5855:20}>"
 
 [[residue]]
 kappa = "36a3cc676d83c1654cfdeb0f07b8c8b4855ca1f5ff4fa460024152569937291d"
@@ -7823,13 +7853,19 @@ reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
 
 [[residue]]
+kappa = "8027107bfbcbff64b94bc1b730c1989d1f94a4c7d29960e6b1e4f6637a28fb06"
+function = "uorust::project::kappas"
+reason = "mir"
+detail = "mir::Ty: std::iter::Filter<std::vec::IntoIter<project::FnRef>, {closure@crates/uorust/src/project.rs:5671:47: 5671:51}>"
+
+[[residue]]
 kappa = "0e5b375ee3f8afcbc4c017a2853f76ed4e8e389c47ca852e07d195eaff30963a"
 function = "uorust::project::library"
 reason = "mir"
 detail = "mir::Ty: project::Notes"
 
 [[residue]]
-kappa = "60ef1bf338d1300cf177a6ee093dcb6e9ee332edcc58054271ec509813b0a462"
+kappa = "4947e403708aae84091704d4fbbd851b9f23d00c42c349f6569fe6a465e748c6"
 function = "uorust::project::mir_lift"
 reason = "mir"
 detail = "mir::Ty: project::Notes"
@@ -7839,6 +7875,12 @@ kappa = "0c42923c090bc25e34c72fb2bce5ba5533e3797f30646a6762c7061521b28b93"
 function = "uorust::project::module_opm"
 reason = "mir"
 detail = "mir::TerminatorKind::Goto: a loop nested in a loop, whose helpers would call each other"
+
+[[residue]]
+kappa = "689071d775aa4ede512e31a5b15d45e1ba72b79ab1cc57d641b92a45dd5277ce"
+function = "uorust::project::multi_definition_paths"
+reason = "mir"
+detail = "mir::Ty: std::iter::Filter<std::vec::IntoIter<project::FnRef>, {closure@crates/uorust/src/project.rs:5640:47: 5640:51}>"
 
 [[residue]]
 kappa = "f15694cbf65e2980f93e9c7378ec68d2b468a608f08c67389cc5a98adba66d00"
@@ -7853,7 +7895,7 @@ reason = "mir"
 detail = "mir::TerminatorKind::Call: <std::collections::BTreeMap as std::ops::Index>::index"
 
 [[residue]]
-kappa = "af386be7e8f707d3e74aa8c3c5c58cd5d5d3385da271a2d9c75d035dac9c8e08"
+kappa = "245b0f7a94cc8effe50edfc9a973dcf8049a2fc03b556194452fa253a7beaf9e"
 function = "uorust::project::project"
 reason = "mir"
 detail = "mir::Ty: project::Options"
@@ -7958,7 +8000,7 @@ detail = "mir::Operand::Constant: the constant item project::LEXLEAN_TOML"
 kappa = "8dc88bd771106676e5f7cbff4fe0272c5aabb6ba15e27545959fdb18979e67cd"
 function = "uorust::project::words"
 reason = "mir"
-detail = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6086:16: 6086:30}>"
+detail = "mir::Ty: std::str::Split<'_, {closure@crates/uorust/src/project.rs:6195:16: 6195:30}>"
 
 [[residue]]
 kappa = "32f540e330344f10efa97e8456914778545d4d73323f8cfafcd1ed7cf348c830"
@@ -11165,6 +11207,11 @@ definition = "Behavior::uorustProjectModelPath"
 kappa = "07eb6bb6abfa8a1cbf59270bfc8a18bc5c86713872a253d69e3e7ed9b1ab6bae"
 function = "uorust::project::Model::product"
 definition = "Behavior::uorustProjectModelProduct"
+
+[[lifted]]
+kappa = "62f3c09e2676c07944bac7203cb594f7510f93b1c9e436ebe4efde96f74dc4ae"
+function = "uorust::project::Row::rank"
+definition = "Behavior::uorustProjectRowRank"
 
 [[lifted]]
 kappa = "5ad03304913d5057c3475875691c14bcc8a9ee7804a7c7b89b0f8d0356157916"
